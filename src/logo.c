@@ -142,6 +142,11 @@ static C4 shade(float px, float py)
                      { wheel_x - 28, gy, wheel_x + 28, gy, 0 } };
         for (int k = 0; k < 3; k++) { float e = dseg(&L[k], px, py) - RL; if (e < dl) dl = e; }
     }
+    if (wr < wheel_r && wr >= wheel_r - R - 2.2f)              /* les rayons traversent la jante jusqu'aux nacelles */
+        for (int k = 0; k < 8; k++) {
+            float t = k * 3.14159265f / 4 + 0.39f, dd = fabsf(wx * sinf(t) - wy * cosf(t));
+            if (dd < 1.1f && wx * cosf(t) + wy * sinf(t) > 0) return navy;
+        }
     if (wr < wheel_r - R) {
         if (wr < 3.6f) return hex(0xD8403A, 1);             /* moyeu */
         if (wr < 5.3f) return navy;

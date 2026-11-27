@@ -51,9 +51,9 @@ static void build(void)
     const float WAVE[NL] = { 2.0f, -2.5f, 1.5f, -1.5f, 3.0f, -1.0f };
     int first[NL + 1];
     /* O : la grande roue */
-    first[0] = ns; wheel_r = 25; wheel_x = x + 27; wheel_y = 27 + WAVE[0];
+    first[0] = ns; wheel_r = 30; wheel_x = x + 32; wheel_y = 30 + WAVE[0];
     arc(wheel_x, wheel_y, wheel_r, wheel_r, 0, 2 * PI, 0);
-    lcx[0] = wheel_x; lcy[0] = wheel_y; x += 59;
+    lcx[0] = wheel_x; lcy[0] = wheel_y; x += 69;
     /* p */
     first[1] = ns; { float b = WAVE[1];
         seg(x + 7, 36 + b, x + 7, -20 + b, 1); arc(x + 22, 18 + b, 14, 17, PI * 0.95f, -PI * 0.95f, 1);
@@ -117,29 +117,41 @@ static C4 shade(float px, float py)
 {
     const C4 navy = hex(0x0C2C65, 1), white = hex(0xFFFFFF, 1);
     int lt; float d = dist(px, py, R + OL + WH + 1, &lt);
-    /* la grande roue, dans le O : rayons, moyeu, nacelles sur la jante */
+    /* la grande roue, dans le O : nacelles suspendues à la jante, pieds en A et socle, rayons, moyeu */
     float wx = px - wheel_x, wy = py - wheel_y, wr = sqrtf(wx * wx + wy * wy);
-    if (lt == 0 || wr < wheel_r - R) {
-        for (int k = 0; k < 8; k++) {                       /* nacelles */
-            float a = k * 3.14159265f / 4 + 0.39f;
-            float cx = wheel_x + wheel_r * cosf(a), cy = wheel_y + wheel_r * sinf(a);
-            float e = sqrtf((px - cx) * (px - cx) + (py - cy) * (py - cy));
-            static const uint32_t CAB[4] = { 0xD8403A, 0x3B7DD8, 0x3FA45A, 0xEF8641 };
-            if (e < 4.0f) { C4 c = hex(CAB[k & 3], 1); return py > cy + 1.5f ? mix(c, white, 0.35f) : c; }
-            if (e < 4.0f + 2.0f) return navy;
+    for (int k = 0; k < 6; k++) {                           /* nacelles : elles pendent toujours vers le bas */
+        static const uint32_t CAB[4] = { 0xD8403A, 0x3B7DD8, 0x3FA45A, 0xEF8641 };
+        float a = k * 3.14159265f / 3;
+        float rr = wheel_r - R - 8.0f, ax = wheel_x + rr * cosf(a), ay = wheel_y + rr * sinf(a);
+        float cx = ax, cy = ay - 5.6f;                      /* centre de la cabine */
+        float qx = fabsf(px - cx) - 3.4f, qy = fabsf(py - cy) - 2.5f;   /* boîte arrondie 9 × 7 */
+        float ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+        float bd = sqrtf(ox * ox + oy * oy) + (qx > qy ? (qx < 0 ? qx : 0) : (qy < 0 ? qy : 0)) - 1.1f;
+        if (bd < 0 && wr < wheel_r - R) {
+            if (py > cy + 1.2f) return hex(0xFFF3B0, 1);   /* toit */
+            if (py > cy - 0.8f && fabsf(px - cx) < 1.8f && fabsf(px - cx) > 0.5f) return hex(0xBFE6FF, 1);   /* vitres */
+            return hex(CAB[k & 3], 1);
         }
+        if (bd < 1.3f && wr < wheel_r - R) return navy;
+        if (fabsf(px - ax) < 0.8f && py < ay + 0.5f && py > cy && wr < wheel_r - R) return navy;   /* tige */
+    }
+    float dl = 1e9f;                                        /* pieds en A et socle */
+    {
+        const float RL = 2.6f, gy = -27.0f;
+        Seg L[3] = { { wheel_x, wheel_y, wheel_x - 21, gy, 0 }, { wheel_x, wheel_y, wheel_x + 21, gy, 0 },
+                     { wheel_x - 28, gy, wheel_x + 28, gy, 0 } };
+        for (int k = 0; k < 3; k++) { float e = dseg(&L[k], px, py) - RL; if (e < dl) dl = e; }
     }
     if (wr < wheel_r - R) {
-        if (wr < 4.5f) return hex(0xD8403A, 1);             /* moyeu */
-        if (wr < 6.5f) return navy;
-        float a = atan2f(wy, wx);
-        for (int k = 0; k < 8; k++) {                       /* rayons */
-            float t = k * 3.14159265f / 4 + 0.39f, dd = fabsf(wx * sinf(t) - wy * cosf(t));
+        if (wr < 3.6f) return hex(0xD8403A, 1);             /* moyeu */
+        if (wr < 5.3f) return navy;
+        if (dl < 0.6f) return navy;                         /* les pieds, derrière la roue */
+        for (int k = 0; k < 6; k++) {                       /* rayons */
+            float t = k * 3.14159265f / 3, dd = fabsf(wx * sinf(t) - wy * cosf(t));
             if (dd < 1.1f && wx * cosf(t) + wy * sinf(t) > 0) return navy;
         }
-        (void)a;
         if (wr > wheel_r - R - 2.2f) return navy;           /* bord intérieur de la jante */
-        return hex(0xFFFFFF, 0);                            /* le fond passe au travers */
+        return mix(hex(0x6DC3FF, 1), hex(0xCDEBFF, 1), (wy + wheel_r) / (2 * wheel_r));   /* ciel */
     }
     if (d < R) {                                            /* remplissage : dégradé vertical, reflet en haut */
         float t = (py + 20) / 80; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -153,10 +165,16 @@ static C4 shade(float px, float py)
         return c;
     }
     if (d < R + OL) return navy;
-    if (d < R + OL + WH) return white;
+    if (dl < 0) return mix(hex(0xB61010, 1), hex(0xFF7A5C, 1), (py + 27) / 50 < 0 ? 0 : (py + 27) / 50 > 1 ? 1 : (py + 27) / 50);
+    if (dl < 2.6f) return navy;
+    if (d < R + OL + WH || dl < 2.6f + WH) return white;
     {   /* ombre portée */
         int l3; float ds = dist(px - 3.0f, py + 4.5f, R + OL + WH + 1, &l3);
-        if (ds < R + OL + WH) return hex(0x06142E, 0.55f);
+        float sx = px - 3.0f, sy = py + 4.5f, dls = 1e9f;
+        Seg L[3] = { { wheel_x, wheel_y, wheel_x - 21, -27, 0 }, { wheel_x, wheel_y, wheel_x + 21, -27, 0 },
+                     { wheel_x - 28, -27, wheel_x + 28, -27, 0 } };
+        for (int k = 0; k < 3; k++) { float e = dseg(&L[k], sx, sy) - 2.6f; if (e < dls) dls = e; }
+        if (ds < R + OL + WH || dls < 2.6f + WH) return hex(0x06142E, 0.55f);
     }
     return hex(0, 0);
 }
@@ -172,7 +190,9 @@ int otp_logo(ImageRGBA *out, int w)
         if (bb[l][3] > y1) y1 = bb[l][3];
     }
     float m = R + OL + WH + 6;
-    x0 -= m; x1 += m; y0 -= m + 4; y1 += m;
+    if (y0 > -27 - 2.6f) y0 = -27 - 2.6f;
+    if (x0 > wheel_x - 28 - 2.6f) x0 = wheel_x - 28 - 2.6f;
+    x0 -= m; x1 += m; y0 -= m + 4; y1 += m + 4;
     float sc = (x1 - x0) / w;
     int h = (int)((y1 - y0) / sc + 0.5f);
     out->w = w; out->h = h; out->px = malloc((size_t)w * h * 4);

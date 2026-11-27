@@ -1,4 +1,4 @@
-/* OpenPark - état du jeu, indépendant de la plateforme */
+/* OpenTP - état du jeu, indépendant de la plateforme */
 #ifndef OTP_GAME_H
 #define OTP_GAME_H
 #include "assets.h"
@@ -67,7 +67,7 @@ typedef struct {
     int lg_selobj, lg_tick, lg_click_t, lg_click_o;   /* Legacy : objet choisi (0xD6678), défilement du nom (0xD6636), double clic */
     int lg_obj, lg_row, lg_top, lg_sort, lg_camx, lg_camy, lg_back;   /* écrans d'origine : objet affiché, ligne choisie, haut de liste, tri (1..3), caméra sauvée, écran de retour */
     int lg_scr, lg_cur;                /* écran d'achat d'origine ouvert (1 attractions, 2 boutiques, 3 personnel, 4 décor) et article courant */
-    int mf_img[2][48]; uint32_t mf_col[2];   /* glyphes MFONT-0 en images, par couleur */        /* HPANEL-0 en images ; icône Legacy choisie (entrée 4..13 de 0xB93C3, −1 aucune) */       /* interface : 0 OpenPark (thème Platinum / Windows 3.1 / origine), 1 Legacy (jeu de 1994) */                 /* option : pas de fenêtre d'annonce (seulement l'icône clignotante, comme l'original) */
+    int mf_img[2][48]; uint32_t mf_col[2];   /* glyphes MFONT-0 en images, par couleur */        /* HPANEL-0 en images ; icône Legacy choisie (entrée 4..13 de 0xB93C3, −1 aucune) */       /* interface : 0 OpenTP (thème Platinum / Windows 3.1 / origine), 1 Legacy (jeu de 1994) */                 /* option : pas de fenêtre d'annonce (seulement l'icône clignotante, comme l'original) */
     int menu_open, window, selected;   /* fenêtres ; selected = objet affiché dans la fiche */
     int cat, tool, tool_def, scroll;
     int track_ride, track_model;
@@ -131,7 +131,7 @@ typedef struct {
     int drag, dragx, dragy, painting, lastx, lasty;
     int hover_tx, hover_ty;
     char toast[240]; int toast_timer;
-    int has_save, new_diff, new_mode, ng_pick;   /* ng_pick : cartes OpenPark / Legacy de « Nouvelle partie » */
+    int has_save, new_diff, new_mode, ng_pick;   /* ng_pick : cartes OpenTP / Legacy de « Nouvelle partie » */
     /* nouvelle partie : formulaire (LANG groupe 22) et carte du monde */
     char np_name[32], np_nick[32], np_park[40];
     int new_vis, new_rivals, new_force, form_init, new_played;   /* new_played : « Déjà joué ? » 0 oui, 1 non */

@@ -1,4 +1,4 @@
-/* OpenPark - premier lancement : choix du dossier de Theme Park (voir setup.h) */
+/* OpenTP - premier lancement : choix du dossier de Theme Park (voir setup.h) */
 #include "setup.h"
 #include "i18n.h"
 #include <stdio.h>
@@ -200,11 +200,11 @@ int setup_frame(SetupState *s, Ui *u)
     ui_rect(u, 0, 0, W, H, 0, 0xFF2E5A1Eu);            /* pelouse */
     for (int k = 0; k < 40; k++) ui_rect(u, (k * 397) % W, (k * 211) % H, 6, 6, 3, k & 1 ? 0xFFD94040u : 0xFFF0E060u);   /* fleurs */
     int close = 0;
-    ui_window_chrome(u, x, y, pw, ph, "OpenPark", &close);
+    ui_window_chrome(u, x, y, pw, ph, "OpenTP", &close);
     if (close) { s->quit = 1; return 0; }
     int cx = x + 24, cw = pw - 48, cy = y + UI_TITLE_H + 16;
     ui_text(u, cx, cy, 20, FONT_BOLD, COL_TEXT, ALIGN_LEFT, "%s", T("Bienvenue !")); cy += 32;
-    ui_text(u, cx, cy, 14, FONT_REGULAR, COL_TEXT, ALIGN_LEFT, "%s", T("OpenPark a besoin des fichiers de Theme Park (1994) : aucun n'est fourni.")); cy += 20;
+    ui_text(u, cx, cy, 14, FONT_REGULAR, COL_TEXT, ALIGN_LEFT, "%s", T("OpenTP a besoin des fichiers de Theme Park (1994) : aucun n'est fourni.")); cy += 20;
     ui_text(u, cx, cy, 14, FONT_REGULAR, COL_TEXT, ALIGN_LEFT, "%s", T("Montrez le dossier de votre jeu (GOG, CD…) : celui qui contient MAIN.EXE et DATA.")); cy += 20;
     ui_text(u, cx, cy, 14, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, "%s", T("Vous pouvez aussi glisser le dossier sur cette fenêtre.")); cy += 30;
 

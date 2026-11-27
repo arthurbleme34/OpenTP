@@ -1,4 +1,4 @@
-/* OpenPark - simulation : structures et règles communes.
+/* OpenTP - simulation : structures et règles communes.
    Tout ce qui est décrit ici vient de re/NOTES.md et re/findings/ (comportement de MAIN.EXE
    réécrit dans nos mots) ; les valeurs de tables sont lues dans la copie du joueur.
    PROVISOIRE = valeur ou règle non encore retrouvée dans le jeu d'origine. */

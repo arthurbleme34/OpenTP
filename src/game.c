@@ -1,8 +1,9 @@
 #include <stddef.h>
-/* OpenPark - interface, outils de construction, rendu, sauvegarde.
+/* OpenTP - interface, outils de construction, rendu, sauvegarde.
    La simulation est dans world.c, peep.c, ride.c, build.c, staff.c, economy.c (règles de MAIN.EXE,
    voir re/NOTES.md et re/findings/). */
 #include "game.h"
+#include "logo.h"
 #include <math.h>
 #include "worldmap.h"
 #include "music.h"
@@ -18,7 +19,7 @@
 #define SAVE_VERSION 43u   /* 43 : World.start_bal ; 39 : noms des modèles (World.mname) ; 40 : World.d_count ; 41 : World.ye_* ; 42 : inflation (World.s_cost…) ; les 38 à 41 se chargent encore */
 
 int world_w = UI_REF_W / 2, world_h = UI_REF_H / 2;
-int world_zoom = 2;                     /* thème OpenPark : agrandissement de la vue (molette, 1 à 4) ; Legacy : toujours 2 */
+int world_zoom = 2;                     /* thème OpenTP : agrandissement de la vue (molette, 1 à 4) ; Legacy : toujours 2 */
 #define ANY_ADDR     0xB16F8u      /* une adresse de l'objet de données de MAIN.EXE */
 
 static const char *MONTHS[12] = { "janvier", "février", "mars", "avril", "mai", "juin", "juillet",
@@ -1392,7 +1393,7 @@ static void render_world(Game *g)
                     anim_draw_scaled(fb, &g->spr, &g->anim, o->frame, px, py, fr->w + 10 * o->fly_s1, fr->h + 10 * o->fly_s1);
                 } else {
                     int df = o->frame;
-                    /* Correction (thème OpenPark seulement) : la recherche « personnel » fait monter la vitesse
+                    /* Correction (thème OpenTP seulement) : la recherche « personnel » fait monter la vitesse
                        +0x13 des employés jusqu'à 0x80 (0x53F13, sans plafond) ; 0x62FEA et les autres marches remettent
                        la marche à sa 1re image à chaque case, donc à 4 tops ou moins par case les jambes ne bougent
                        plus (glissade). On dessine alors le cycle de marche selon l'horloge (une image tous les 4 tops) ;
@@ -2025,12 +2026,12 @@ static void ui_top_bar(Game *g)
     ui_block(u, 0, 0, UI_W, TOP_H);
     int mx = 12;
     {   /* menu de l'application : ouvre le menu du jeu */
-        int w = ui_text_width(u, T("OpenPark"), 15, FONT_BOLD) + 44;
+        int w = ui_text_width(u, T("OpenTP"), 15, FONT_BOLD) + 44;
         int on = g->menu_open || ((u->down & 1) && ui_hover(u, mx, 0, w, MB - 1));
         if (ui_menu_title(u, mx, 0, w, MB - 1, "", g->menu_open)) g->menu_open = 1;
         uint32_t ink = on ? (ui_theme != THEME_ORIGINAL ? 0xFFFFFFFFu : COL_TEXT) : ui_menubar_ink();
         draw_wheel(u, mx + 9, 2, (long)g->frame_count, ink);
-        ui_text(u, mx + 32, (MB - 1 - 15) / 2 - 1, 15, FONT_BOLD, ink, ALIGN_LEFT, T("OpenPark"));
+        ui_text(u, mx + 32, (MB - 1 - 15) / 2 - 1, 15, FONT_BOLD, ink, ALIGN_LEFT, T("OpenTP"));
         mx += w;
     }
     static const char *WN[9] = { "Parc", "Finances", "Recherche", "Pensées", "Bourse", "Graphiques", "Stocks", "Listes", "Carte" };
@@ -2702,7 +2703,7 @@ static void dem_apply(Game *g, int yes)
     }
 }
 static void ui_window(Game *g, int id, int *x, int *y, int w, int h, const char *title, int *close);
-static void ui_demolish_window(Game *g)                         /* thème OpenPark */
+static void ui_demolish_window(Game *g)                         /* thème OpenTP */
 {
     g->click_snd = 0x1A;   /* 0x78F89 : BUTTON3 */
     Ui *u = &g->ui;
@@ -3670,7 +3671,7 @@ static void ui_news_window(Game *g)
     }
 }
 
-/* Écran de négociation 0x44EA5 : en thème OpenPark, une fenêtre avec la scène d'origine (MNEG / MHAND, ng_scene) ;
+/* Écran de négociation 0x44EA5 : en thème OpenTP, une fenêtre avec la scène d'origine (MNEG / MHAND, ng_scene) ;
    en Legacy, l'écran plein cadre d'origine (lf_negot).
    Les règles (barre, minuterie de 620 images, 10 tours de l'adversaire, ±0,2 % par image) sont celles du jeu. */
 static int held_in(Ui *u, int x, int y, int w, int h) { return (u->down & 1) && u->mx >= x && u->mx < x + w && u->my >= y && u->my < y + h; }
@@ -3788,7 +3789,7 @@ static const char *rival_name(Game *g, int k, char *buf, size_t n)
 static int32_t rget32(const uint8_t *b, int o) { int32_t v; memcpy(&v, b + o, 4); return v; }
 static int16_t rget16(const uint8_t *b, int o) { int16_t v; memcpy(&v, b + o, 2); return v; }
 
-/* Bourse : l'écran 0x4B56C, données et règles 1 pour 1, présentation du thème OpenPark.
+/* Bourse : l'écran 0x4B56C, données et règles 1 pour 1, présentation du thème OpenTP.
    - Ligne du joueur (0x4BDD6) : rang « %02d » (J+0x95), nom (0x4C50B), solde J+10 − J+0xE, actions disponibles de
      son parc (K+0x60, « %03d »), cours « %5d » (K+0x66). Valeur globale (LANG 6:71) = Σ J0+0xA3+2k × cours de la
      fiche k (K de J+2).
@@ -4101,7 +4102,7 @@ static void lg_land(Game *g)                                    /* Legacy : la b
     lmpress = 0;
     if (r) land_answer(g, r == 1);
 }
-static void ui_land_window(Game *g)                             /* thème OpenPark */
+static void ui_land_window(Game *g)                             /* thème OpenTP */
 {
     Ui *u = &g->ui; u->pressed = g->land_press;
     ui_block(u, 0, 0, UI_W, UI_H);
@@ -4141,8 +4142,8 @@ static void auction_finish(Game *g)
     g->screen = SCREEN_WORLD; g->hover_country = -1;
 }
 
-/* thème OpenPark : la scène d'origine (au_scene) en tête de la fenêtre, les commandes du remake dessous */
-/* thème OpenPark : la carte du monde d'origine (wm_scene) dans une fenêtre */
+/* thème OpenTP : la scène d'origine (au_scene) en tête de la fenêtre, les commandes du remake dessous */
+/* thème OpenTP : la carte du monde d'origine (wm_scene) dans une fenêtre */
 static void ui_worldmap_window(Game *g)
 {
     Ui *u = &g->ui;
@@ -4621,7 +4622,7 @@ static void ui_research_window(Game *g)
 }
 
 /* --------------------------------------------------- listes (équivalent des écrans 0xE / 0xF / 0x10 d'origine) */
-static void center_on(Game *g, int i)                       /* vue centrée sur l'objet (thème OpenPark) */
+static void center_on(Game *g, int i)                       /* vue centrée sur l'objet (thème OpenTP) */
 {
     const Obj *o = &g->w.o[i];
     int tx = o->x >> 8, ty = o->y >> 8;
@@ -4831,7 +4832,7 @@ void game_settings_load(Game *g)
     char p[600]; settings_path(g, p, sizeof p);
     FILE *f = fopen(p, "r");
     int mo = MUSIC_FM, fx = 1, an = 1, lg = 0, th = THEME_ORIGINAL, rc = 0, thv = 0, uz = 100, ln = tr_lang, sg = 100;
-    int mv = 127, gr = 100, ge = 100, ga = 100, gu = 100;   /* volumes : musique (0x800AB, 0..127), familles en % */   /* 1er lancement : OpenPark, langue du système */
+    int mv = 127, gr = 100, ge = 100, ga = 100, gu = 100;   /* volumes : musique (0x800AB, 0..127), familles en % */   /* 1er lancement : OpenTP, langue du système */
     if (f) {                                          /* clé=valeur, une par ligne, dans n'importe quel ordre */
         char line[128];
         while (fgets(line, sizeof line, f)) {
@@ -4879,7 +4880,7 @@ static void theme_swatch(Ui *u, int x, int y, int w, int h, int th)
     ui_theme = keep;
 }
 
-/* Options : interface (OpenPark et son thème, ou Legacy), son, annonces ; enregistrées dans reglages.cfg */
+/* Options : interface (OpenTP et son thème, ou Legacy), son, annonces ; enregistrées dans reglages.cfg */
 static void ui_options_window(Game *g)
 {
     ui_layer(&g->ui);
@@ -4914,7 +4915,7 @@ static void ui_options_window(Game *g)
     }
     ly += 46;
     OPT_ROW(T("Interface"));
-    if (ui_button(u, cx, ly, 210, 32, T("OpenPark"), 15, g->legacy ? 0 : 3) && g->legacy) { g->legacy = 0; changed = 1; }
+    if (ui_button(u, cx, ly, 210, 32, T("OpenTP"), 15, g->legacy ? 0 : 3) && g->legacy) { g->legacy = 0; changed = 1; }
     if (ui_button(u, cx + 220, ly, 210, 32, T("Legacy (1994)"), 15, g->legacy ? 3 : 0) && !g->legacy) { g->legacy = 1; changed = 1; }
     ly += 40;
     OPT_NOTE(g->legacy ? T("Écrans, panneau d'icônes et commandes du jeu d'origine, à l'identique.")
@@ -5547,16 +5548,25 @@ static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32
 }
 
 /* Écran d'accueil : le parc de démonstration en fond plein écran, logo et menu centrés */
-/* F9 (et Options > Affichage) : interface OpenPark ⇄ Legacy, à tout moment en jeu ou au menu */
+/* F9 (et Options > Affichage) : interface OpenTP ⇄ Legacy, à tout moment en jeu ou au menu */
 static void interface_toggle(Game *g)
 {
     if (g->lg_scr) { lf_leave(g); lg_shut(g, 0); }
     g->lg_scr = 0; g->menu_open = 0; g->legacy = !g->legacy;
     apply_theme(g); settings_save(g);
-    toast(g, g->legacy ? T("Interface Legacy (1994) — F9 pour revenir") : T("Interface OpenPark — F9 pour Legacy"));
+    toast(g, g->legacy ? T("Interface Legacy (1994) — F9 pour revenir") : T("Interface OpenTP — F9 pour Legacy"));
 }
 
-/* Nouvelle partie : deux cartes. OpenPark → formulaire moderne ; Legacy → formulaire et carte du monde de 1994. */
+/* logo OpenTP, dessiné par le programme (logo.c), 640 pixels de large */
+static int logo_img(Ui *u, int *h)
+{
+    static int id = -2, lh = 170;
+    if (id == -2) { ImageRGBA im; id = otp_logo(&im, 640) == 0 ? (lh = im.h, ui_add_image(u, im)) : -1; }
+    if (h) *h = lh;
+    return id;
+}
+
+/* Nouvelle partie : deux cartes. OpenTP → formulaire moderne ; Legacy → formulaire et carte du monde de 1994. */
 static void new_game_cards(Game *g)
 {
     ui_layer(&g->ui);
@@ -5585,7 +5595,7 @@ static void new_game_cards(Game *g)
         ui_rect(u, x - (hov ? 3 : 0), cy - (hov ? 3 : 0), cw + (hov ? 6 : 0), ch + (hov ? 6 : 0), 14, hov ? 0xFFFFD34Du : 0xFF14161Cu);
         ui_rect(u, x + 3, cy + 3, cw - 6, ch - 6, 12, 0xFFF4EBD6u);
         ui_rect(u, x + 3, cy + 3, cw - 6, 56, 12, acc); ui_rect(u, x + 3, cy + 40, cw - 6, 19, 0, acc);
-        ui_text(u, x + cw / 2, cy + 18, 22, FONT_BOLD, 0xFFFFFFFFu, ALIGN_CENTER, "%s", k == 0 ? T("OpenPark") : T("Legacy (1994)"));
+        ui_text(u, x + cw / 2, cy + 18, 22, FONT_BOLD, 0xFFFFFFFFu, ALIGN_CENTER, "%s", k == 0 ? T("OpenTP") : T("Legacy (1994)"));
         int px = x + 20, py = cy + 74, pw = cw - 40, ph = pw * 200 / 320;
         ui_rect(u, px - 2, py - 2, pw + 4, ph + 4, 4, 0xFF14161Cu);
         if (k == 1 && shot >= 0) ui_image(u, shot, px, py, pw, ph);      /* l'écran de titre de 1994 */
@@ -5602,9 +5612,8 @@ static void new_game_cards(Game *g)
                 u->img_rev[live]++;
             }
             if (live >= 0) ui_image(u, live, px, py, pw, ph); else ui_rect(u, px, py, pw, ph, 0, 0xFF5C9A34u);
-            int ow = ui_text_width(u, T("Open"), 18, FONT_BOLD) + 20;      /* l'étiquette « Open » du logo */
-            ui_rect(u, px + 8, py + 8, ow, 28, 14, 0xFF1A1A1Au); ui_rect(u, px + 10, py + 10, ow - 4, 24, 12, 0xFFFFD34Du);
-            ui_text(u, px + 18, py + 13, 18, FONT_BOLD, 0xFF1A1A1Au, ALIGN_LEFT, "%s", T("Open"));
+            int lgh, lg = logo_img(u, &lgh);                              /* le logo, en petit, sur l'aperçu */
+            if (lg >= 0) ui_image(u, lg, px + 4, py + 4, 150, 150 * lgh / 640);
         }
         const char *d1 = k == 0 ? T("Fenêtres, onglets, listes, thèmes,") : T("L'interface d'origine, à l'identique :");
         const char *d2 = k == 0 ? T("améliorations facultatives.") : T("barre d'icônes, écrans plein écran.");
@@ -5631,114 +5640,17 @@ static void ui_main_menu(Game *g)
     Ui *u = &g->ui;
     ui_grad(u, 0, 0, UI_W, UI_H / 2, 0, 0x70060A14u, 0xA8060A14u);    /* voile : plus sombre au centre et en bas */
     ui_grad(u, 0, UI_H / 2, UI_W, UI_H - UI_H / 2, 0, 0xA8060A14u, 0xD0060A14u);
-    int lw = UI_W - 120 < 600 ? UI_W - 120 : 600, lh = lw * 36 / 206;
+    int logo_h, logo = logo_img(u, &logo_h), logo_w = 640;
+    int lw = UI_W - 120 < 560 ? UI_W - 120 : 560, lh = lw * logo_h / logo_w;
     int bw = 340, bh = 54, gap = 18, nb = 4 + (g->has_save != 0);
     int blockh = lh + 26 + 30 + nb * bh + (nb - 1) * gap;
     int ly = (UI_H - blockh) / 2 - 10; if (ly < 40) ly = 40;
     int lx = (UI_W - lw) / 2;
-    {   /* logo du jeu, lu dans les données du joueur : écran de titre MMENU-0 (320 × 200, palette MPALETTE),
-           cadre noir et blanc en (58, 17) − (263, 52). Rien n'est copié dans le projet ; sans ces fichiers, titre texte. */
-        static int logo = -2;
-        if (logo == -2) {
-            logo = -1;
-            size_t nb = 0, np = 0;
-            uint8_t *bg = otp_load_file(g->datadir, "MMENU-0.DAT", &nb), *pl = otp_load_file(g->datadir, "MPALETTE.DAT", &np);
-            if (bg && pl && nb >= 64000 && np >= 768) {
-                enum { LX = 58, LY = 17, LW = 206, LH = 36 };
-                ImageRGBA im = { LW, LH, malloc((size_t)LW * LH * 4) };
-                if (im.px) {
-                    for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) {
-                        const uint8_t *c = &pl[bg[(LY + y) * 320 + LX + x] * 3];
-                        im.px[y * LW + x] = 0xFF000000u | (uint32_t)(c[0] * 255 / 63) << 16 | (uint32_t)(c[1] * 255 / 63) << 8 | (uint32_t)(c[2] * 255 / 63);
-                    }
-                    {   /* OpenPark : le logo est refait en double définition (412 × 72). Cartouche noir : « PARK » tel quel,
-                           sans le ™. Cartouche blanc : le mot d'origine est effacé et « open » est écrit au gros feutre,
-                           en minuscules penchées aux bords irréguliers, dans l'esprit du lettrage de 1994 (dessin du remake). */
-                        int split = LW / 2;
-                        for (int x = 4; x < LW - 4; x++) {              /* début du cartouche noir : colonne surtout sombre */
-                            int dark = 0;
-                            for (int y = 4; y < LH - 4; y++) { uint32_t c = im.px[y * LW + x]; if (((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) < 150) dark++; }
-                            if (dark > (LH - 8) * 8 / 10) { split = x; break; }
-                        }
-                        uint32_t ink_bg = im.px[(LH / 2) * LW + split + 3];                  /* le noir du cartouche */
-                        uint32_t ink = 0xFF0A0A0Au, ink2 = 0xFF6A6A6Au;                     /* l'encre du mot d'origine (vert très sombre) */
-                        {
-                            long sr = 0, sgc = 0, sb = 0, n = 0, er = 0, eg = 0, eb = 0, m = 0;
-                            for (int y = 4; y < LH - 4; y++) for (int x = 4; x < split - 2; x++) {
-                                uint32_t c = im.px[y * LW + x]; int l = (int)((c >> 16 & 255) + (c >> 8 & 255) + (c & 255));
-                                if (l < 150) { sr += c >> 16 & 255; sgc += c >> 8 & 255; sb += c & 255; n++; }
-                                else if (l < 560) { er += c >> 16 & 255; eg += c >> 8 & 255; eb += c & 255; m++; }
-                            }
-                            if (n) ink = 0xFF000000u | (uint32_t)(sr / n) << 16 | (uint32_t)(sgc / n) << 8 | (uint32_t)(sb / n);
-                            if (m) ink2 = 0xFF000000u | (uint32_t)(er / m) << 16 | (uint32_t)(eg / m) << 8 | (uint32_t)(eb / m);
-                        }
-                        for (int y = 2; y < 8; y++) for (int x = LW - 16; x < LW - 3; x++) im.px[y * LW + x] = ink_bg;   /* ™ */
-                        enum { S = 2, W2 = LW * S, H2 = LH * S };
-                        ImageRGBA big = { W2, H2, malloc((size_t)W2 * H2 * 4) };
-                        if (big.px) {
-                            for (int y = 0; y < H2; y++) for (int x = 0; x < W2; x++) big.px[y * W2 + x] = im.px[(y / S) * LW + x / S];
-                            int x0 = 3 * S, x1 = (split - 1) * S, y0 = 3 * S, y1 = (LH - 3) * S;
-                            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) big.px[y * W2 + x] = 0xFFFFFFFFu;
-                            /* « open » dans l'esprit du mot d'origine : minuscules très grasses et rondes, chaque lettre un peu
-                               penchée et décalée (la vague), bords lissés ; dessin du remake, encre relevée sur le logo */
-                            static float sg[240][5]; int ns = 0;
-                            #define SEG(a, b, c, d, L) do { if (ns < 240) { sg[ns][0] = (a); sg[ns][1] = (b); sg[ns][2] = (c); sg[ns][3] = (d); sg[ns][4] = (float)(L); ns++; } } while (0)
-                            #define ARC(cx, cy, rx, ry, a0, a1, L) do { int K = 40; for (int q = 0; q < K; q++) { \
-                                float t0 = (a0) + ((a1) - (a0)) * q / K, t1 = (a0) + ((a1) - (a0)) * (q + 1) / K; \
-                                SEG((cx) + (rx) * cosf(t0), (cy) - (ry) * sinf(t0), (cx) + (rx) * cosf(t1), (cy) - (ry) * sinf(t1), L); } } while (0)
-                            const float PI = 3.14159265f, rx = 7.6f, ry = 8.4f, R = 3.4f, yc = 18.0f;
-                            const float TILT[4] = { -0.16f, 0.10f, -0.08f, 0.14f }, WAVE[4] = { 1.8f, -0.6f, 0.8f, -1.6f };
-                            float XS[4]; for (int q = 0; q < 4; q++) XS[q] = (float)(3 + split - 1) / 2 - 34.0f + q * 22.7f;
-                            float cx, cy;
-                            cx = XS[0]; cy = yc + WAVE[0]; ARC(cx, cy, rx, ry, 0, 2 * PI, 0);                                                       /* o */
-                            cx = XS[1]; cy = yc + WAVE[1]; SEG(cx - rx - 0.5f, cy - ry + 0.5f, cx - rx - 0.5f, cy + ry + 8.5f, 1);                 /* p */
-                            ARC(cx + 1, cy, rx, ry, PI * 0.9f, -PI * 0.9f, 1);
-                            cx = XS[2]; cy = yc + WAVE[2]; SEG(cx - rx, cy - 0.3f, cx + rx, cy - 0.3f, 2); ARC(cx, cy, rx, ry, 0, 2 * PI - 0.85f, 2);   /* e */
-                            cx = XS[3]; cy = yc + WAVE[3]; SEG(cx - rx, cy - ry + 0.5f, cx - rx, cy + ry + 0.3f, 3);                               /* n */
-                            ARC(cx, cy - 0.5f, rx, ry - 0.4f, PI, 0, 3); SEG(cx + rx, cy - 0.5f, cx + rx, cy + ry + 0.3f, 3);
-                            #undef SEG
-                            #undef ARC
-                            for (int k = 0; k < ns; k++) {                  /* chaque lettre tourne autour de son centre */
-                                int L = (int)sg[k][4]; float ccx = XS[L], ccy = yc + WAVE[L], ca = cosf(TILT[L]), sa = sinf(TILT[L]);
-                                for (int e = 0; e < 4; e += 2) {
-                                    float dx = sg[k][e] - ccx, dy = sg[k][e + 1] - ccy;
-                                    sg[k][e] = ccx + dx * ca - dy * sa; sg[k][e + 1] = ccy + dx * sa + dy * ca;
-                                }
-                            }
-                            for (int y = 3 * S; y < (LH - 3) * S; y++) for (int x = 3 * S; x < (split - 1) * S; x++) {
-                                int cov = 0;
-                                for (int sy = 0; sy < 3; sy++) for (int sx = 0; sx < 3; sx++) {
-                                    float fx = (x + (sx + 0.5f) / 3) / S, fy = (y + (sy + 0.5f) / 3) / S, dmin = 1e9f;
-                                    for (int k = 0; k < ns; k++) {
-                                        float ax = sg[k][0], ay = sg[k][1], bx = sg[k][2] - ax, by = sg[k][3] - ay, l2 = bx * bx + by * by;
-                                        float t = l2 > 0 ? ((fx - ax) * bx + (fy - ay) * by) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-                                        float ex = fx - ax - t * bx, ey = fy - ay - t * by, dd = ex * ex + ey * ey;
-                                        if (dd < dmin) dmin = dd;
-                                    }
-                                    if (dmin < R * R) cov++;
-                                }
-                                if (!cov) continue;
-                                uint32_t r0 = ink >> 16 & 255, g0 = ink >> 8 & 255, b0 = ink & 255;
-                                big.px[y * W2 + x] = 0xFF000000u | (uint32_t)((255 * (9 - cov) + r0 * cov) / 9) << 16
-                                                   | (uint32_t)((255 * (9 - cov) + g0 * cov) / 9) << 8 | (uint32_t)((255 * (9 - cov) + b0 * cov) / 9);
-                            }
-                            (void)ink2;
-                            free(im.px); im = big;
-                        }
-                    }
-                    logo = ui_add_image(u, im);
-                }
-            }
-            free(bg); free(pl);
-        }
-        if (logo >= 0) {
-            ui_rect(u, lx + 6, ly + 8, lw, lh, 0, 0x80000000u);              /* ombre portée */
-            ui_image(u, logo, lx, ly, lw, lh);
-        } else {
-            int tsz = 56; while (tsz > 24 && ui_text_width(u, T("OpenPark"), tsz, FONT_BOLD) > lw) tsz -= 2;
-            ui_text(u, UI_W / 2 + 3, ly + 4 + (lh - tsz) / 2, tsz, FONT_BOLD, 0x90000000u, ALIGN_CENTER, T("OpenPark"));
-            ui_text(u, UI_W / 2, ly + (lh - tsz) / 2, tsz, FONT_BOLD, 0xFFFFD34Du, ALIGN_CENTER, T("OpenPark"));
-        }
+    if (logo >= 0) ui_image(u, logo, lx, ly, lw, lh);        /* l'ombre portée est dans l'image */
+    else {
+        int tsz = 56; while (tsz > 24 && ui_text_width(u, "OpenTP", tsz, FONT_BOLD) > lw) tsz -= 2;
+        ui_text(u, UI_W / 2 + 3, ly + 4 + (lh - tsz) / 2, tsz, FONT_BOLD, 0x90000000u, ALIGN_CENTER, "OpenTP");
+        ui_text(u, UI_W / 2, ly + (lh - tsz) / 2, tsz, FONT_BOLD, 0xFFFFD34Du, ALIGN_CENTER, "OpenTP");
     }
     int ty = ly + lh + 26;
     int bx = (UI_W - bw) / 2, by = ty + 30;
@@ -5752,7 +5664,7 @@ static void ui_main_menu(Game *g)
         ui_rect(u, px0 + 6, py0 + 6, pw0 - 12, ph0 - 12, 11, 0xFFFFDB86u);
         if (ui_tex_face >= 0) ui_tile(u, ui_tex_face, px0 + 10, py0 + 10, pw0 - 20, ph0 - 20, 3);
     }
-    if (menu_btn(u, bx, by, bw, bh, T("Nouvelle partie"), 0xFFD8403Au)) { g->ng_pick = 1; u->pressed = 0; }   /* choix OpenPark / Legacy ; le clic ne compte pas pour les cartes */
+    if (menu_btn(u, bx, by, bw, bh, T("Nouvelle partie"), 0xFFD8403Au)) { g->ng_pick = 1; u->pressed = 0; }   /* choix OpenTP / Legacy ; le clic ne compte pas pour les cartes */
     by += bh + gap;
     if (g->has_save) {
         if (menu_btn(u, bx, by, bw, bh, T("Continuer"), 0xFF3FA45Au)) {
@@ -6269,7 +6181,7 @@ void game_frame(Game *g)
         else if (bk_pending(g) && !g->menu_open) { ui_bankrupt_warning(g); g->ui.suppress = 0; }
 
         int over_world = !u->hot_blocked && !g->menu_open;
-        if (over_world && u->wheel && !g->legacy) {      /* zoom à la molette (thème OpenPark seulement), le point sous la souris reste fixe */
+        if (over_world && u->wheel && !g->legacy) {      /* zoom à la molette (thème OpenTP seulement), le point sous la souris reste fixe */
             int nz = world_zoom + (u->wheel > 0 ? 1 : -1), zmin = 1;
             if ((ui_w + 0) > MAP_W * 24 + MAP_H * 8 || ui_h > MAP_H * 16) zmin = 2;   /* à ×1 la vue dépasserait la carte */
             if (nz < zmin) nz = zmin;
@@ -6522,7 +6434,7 @@ void game_key(Game *g, int key, int down)
    sans écriture au livre, message LANG 531 dans la boîte 0x56), Alt / Ctrl / Maj + Z = toutes les attractions /
    boutiques / décors disponibles, F8 / 8 = négociation des salaires / des fournisseurs (0x44EA5(2 / 4)).
    M : carte du monde 0x560D2 (wm_scene) ; Maj + T : « rendre tout petit ». Pas repris : Ctrl + T (réseau). */
-/* Améliorations, une fois par image de jeu (thème OpenPark seulement) : historique mensuel et sauvegarde automatique */
+/* Améliorations, une fois par image de jeu (thème OpenTP seulement) : historique mensuel et sauvegarde automatique */
 static void enh_frame(Game *g)
 {
     static int inited;

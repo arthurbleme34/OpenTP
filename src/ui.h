@@ -1,4 +1,4 @@
-/* OpenPark - interface en mode immédiat.
+/* OpenTP - interface en mode immédiat.
    Le cœur produit une liste de commandes (rectangles arrondis, textes, images) en
    coordonnées « interface » (UI_W x UI_H) ; chaque frontal les dessine à sa façon
    (SDL + polices TTF, ou rastériseur logiciel pour les tests). */
@@ -77,7 +77,7 @@ int  ui_bitmap_measure(void *ctx, const char *utf8, int size, int font);
 /* Rastérise un texte avec la police bitmap intégrée : appelle plot(x,y,w,h) par pixel agrandi */
 void ui_bitmap_text(const char *utf8, int x, int y, int size, void (*plot)(void *, int, int, int, int), void *ctx);
 
-/* Thèmes de l'interface OpenPark : 0 Platinum (Mac OS 8/9), 1 Windows 3.1, 2 style d'origine
+/* Thèmes de l'interface OpenTP : 0 Platinum (Mac OS 8/9), 1 Windows 3.1, 2 style d'origine
    (boutons bleu ciel / orangé de HPANEL-0), 3 Pixel (coins en escalier, contours noirs, comme l'écran d'accueil). Les couleurs de base suivent le thème courant. */
 enum { THEME_PLATINUM, THEME_WIN31, THEME_ORIGINAL, THEME_PIXEL, THEME__COUNT };
 enum { TC_FACE, TC_LIGHT, TC_MID, TC_SHADOW, TC_DARK, TC_BLACK, TC_HILITE, TC_TEXT, TC_WELL, TC_TITLE, TC_TITLETEXT,

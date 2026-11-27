@@ -1,4 +1,7 @@
-# OpenPark
+# OpenTP
+
+**A full, hand-written reimplementation of the Theme Park engine — not an emulator or a recompilation of the
+original executable.**
 
 An open-source reimplementation of the **Theme Park** engine (Bullfrog, 1994), written in C99 + SDL2 from
 reverse engineering of the original `MAIN.EXE`. It runs natively on Apple Silicon Macs (arm64), Linux and
@@ -10,9 +13,9 @@ ride stats, animations, sequences…) are all loaded from your files.
 
 ![Main menu](docs/screenshots/menu.png)
 
-| OpenPark interface ("Original style" theme) | Legacy interface (as in 1994) |
+| OpenTP interface ("Original style" theme) | Legacy interface (as in 1994) |
 |---|---|
-| ![OpenPark interface](docs/screenshots/openpark.png) | ![Legacy interface](docs/screenshots/legacy.png) |
+| ![OpenTP interface](docs/screenshots/opentp.png) | ![Legacy interface](docs/screenshots/legacy.png) |
 
 *Screenshots show the original game's graphics, loaded from the player's own copy; they belong to Electronic Arts.*
 
@@ -24,18 +27,18 @@ Or by hand:
 
     brew install sdl2 sdl2_ttf cmake
     cmake -S . -B build && cmake --build build -j
-    ./build/openpark ../GAME/DATA
+    ./build/opentp ../GAME/DATA
 
 If CMake complains about an old cache (moved folder), delete `build/` and try again.
 
 ## First launch
 
-Like CorsixTH, OpenPark first looks for the game files (next to the program, then in the usual GOG install
+Like CorsixTH, OpenTP first looks for the game files (next to the program, then in the usual GOG install
 locations on Windows). If it can't find them, a screen asks for the game folder: the one that contains
 `MAIN.EXE` and `DATA` (the GOG install folder works, as do `GAME` or `DATA`). You can also drop the folder
 onto that screen. The choice is saved in `reglages.cfg` (key `donnees=`); to change it later:
 **Options > Game > Change the game folder at next launch**. A path given on the command line
-(`openpark /path/to/game`) always wins. The first launch uses the OpenPark interface, in the system
+(`opentp /path/to/game`) always wins. The first launch uses the OpenTP interface, in the system
 language.
 
 ## Windows
@@ -43,12 +46,12 @@ language.
     ./build-windows.sh
 
 cross-compiles from a Mac (or Linux) with mingw-w64 (installed via Homebrew if needed) and the official
-SDL2 / SDL2_ttf mingw builds (downloaded into `build-win/deps`). Output: `dist/OpenPark-win64.zip`
-(`OpenPark.exe` + DLLs, no game data). Saves and settings: `%APPDATA%\OpenPark\OpenPark\`.
+SDL2 / SDL2_ttf mingw builds (downloaded into `build-win/deps`). Output: `dist/OpenTP-win64.zip`
+(`OpenTP.exe` + DLLs, no game data). Saves and settings: `%APPDATA%\OpenTP\OpenTP\`.
 
 ## Two interfaces
 
-- **OpenPark** (default): movable windows, tabs, sortable lists, mouse-wheel zoom, sliders for prices,
+- **OpenTP** (default): movable windows, tabs, sortable lists, mouse-wheel zoom, sliders for prices,
   wages, research budgets and stock orders, ride preview before placing, tooltips on build cards,
   dangerous-ride alerts. Four themes: **Original style** (default, built from the 1994 screens' own
   textures), Pixel, Windows 3.1, Platinum (Mac OS 8).
@@ -61,7 +64,7 @@ Pick one under **New game** (two cards), in **Options**, or at any time with **F
 same in both: behaviour follows the original code; original bugs that were fixed are listed in
 `re/NOTES.md`.
 
-## Controls (OpenPark interface)
+## Controls (OpenTP interface)
 
 | Input | Action |
 |---|---|
@@ -75,11 +78,11 @@ same in both: behaviour follows the original code; original bugs that were fixed
 | mouse wheel | zoom; on a slider: fine adjustment |
 | arrow keys | scroll the park |
 | Esc | menu (save, load, options, quit) |
-| F9 | switch OpenPark ⇄ Legacy interface |
+| F9 | switch OpenTP ⇄ Legacy interface |
 
-Saves and settings: `~/Library/Application Support/OpenPark/OpenPark/` (Mac). The project used to be called
-OpenThemePark: on first launch, settings and saves from the old folder (`…/OpenThemePark/OpenThemePark/`)
-are copied over.
+Saves and settings: `~/Library/Application Support/OpenTP/OpenTP/` (Mac). The project used to be called
+OpenThemePark, then OpenPark: on first launch, settings and saves from the old folder
+(`…/OpenPark/OpenPark/` or `…/OpenThemePark/OpenThemePark/`) are copied over.
 
 ## Testing
 
@@ -103,7 +106,7 @@ read `out/regress.diff`, then run `tools/regress.sh --update` if it is intended.
     src/peep.c ride.c build.c staff.c economy.c   visitors, rides/shops, placing, staff, economy
     src/negot.c rivals.c   negotiations, rivals and stock market
     src/worldmap.c cutscene.c music.c   world map, cutscenes, music and sound effects
-    src/game.[ch]     OpenPark interface, rendering, tools, saving
+    src/game.[ch]     OpenTP interface, rendering, tools, saving
     src/legacy_fb.inc Legacy interface (original screens)
     src/main_sdl.c    window, input, SDL2 rendering + TTF fonts
     src/setup.[ch]    first launch: finding the game files, folder picker screen
@@ -155,7 +158,7 @@ Taller objects (trees, walls, buildings) are aligned to the bottom of their tile
 1. ~~Graphics formats, map, animations~~ ✔
 2. ~~Simulation: visitors, rides, shops, staff, economy, research, rivals, negotiations, stock market,
    awards~~ ✔ (transcribed from MAIN.EXE; details in `re/NOTES.md`)
-3. ~~Exact Legacy interface, OpenPark interface~~ ✔
+3. ~~Exact Legacy interface, OpenTP interface~~ ✔
 4. ~~Points marked `PROVISOIRE`~~ ✔ (reviewed or decided; the remake's own choices are commented in the code)
 5. Numeric validation against the original game under DOSBox (same save, N days, same counters)
 

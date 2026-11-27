@@ -1,4 +1,4 @@
-/* OpenPark - chargement des données originales de Theme Park (DOS, 1994) */
+/* OpenTP - chargement des données originales de Theme Park (DOS, 1994) */
 #ifndef OTP_ASSETS_H
 #define OTP_ASSETS_H
 #include <stdint.h>

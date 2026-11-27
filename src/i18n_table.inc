@@ -500,7 +500,7 @@
 { { "Améliorer", "Upgrade", "Verbessern", "Migliora", "Mejorar" } },
 { { "Recommencer", "Restart", "Neu beginnen", "Ricomincia", "Volver a empezar" } },
 { { "Bienvenue !", "Welcome!", "Willkommen!", "Benvenuto!", "¡Bienvenido!" } },
-{ { "OpenPark a besoin des fichiers de Theme Park (1994) : aucun n'est fourni.", "OpenPark needs the files of Theme Park (1994): none are included.", "OpenPark braucht die Dateien von Theme Park (1994): keine sind enthalten.", "OpenPark ha bisogno dei file di Theme Park (1994): nessuno è incluso.", "OpenPark necesita los archivos de Theme Park (1994): no se incluye ninguno." } },
+{ { "OpenTP a besoin des fichiers de Theme Park (1994) : aucun n'est fourni.", "OpenTP needs the files of Theme Park (1994): none are included.", "OpenTP braucht die Dateien von Theme Park (1994): keine sind enthalten.", "OpenTP ha bisogno dei file di Theme Park (1994): nessuno è incluso.", "OpenTP necesita los archivos de Theme Park (1994): no se incluye ninguno." } },
 { { "Montrez le dossier de votre jeu (GOG, CD…) : celui qui contient MAIN.EXE et DATA.", "Show the folder of your game (GOG, CD…): the one that contains MAIN.EXE and DATA.", "Zeigen Sie den Ordner Ihres Spiels (GOG, CD…): den mit MAIN.EXE und DATA.", "Indica la cartella del gioco (GOG, CD…): quella che contiene MAIN.EXE e DATA.", "Indique la carpeta de su juego (GOG, CD…): la que contiene MAIN.EXE y DATA." } },
 { { "Vous pouvez aussi glisser le dossier sur cette fenêtre.", "You can also drop the folder onto this window.", "Sie können den Ordner auch auf dieses Fenster ziehen.", "Puoi anche trascinare la cartella su questa finestra.", "También puede arrastrar la carpeta a esta ventana." } },
 { { "Remonter", "Up", "Nach oben", "Su", "Subir" } },

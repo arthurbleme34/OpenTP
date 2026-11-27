@@ -1,4 +1,4 @@
-/* OpenPark - frontal SDL2 : fenêtre, entrées, rendu du monde et de l'interface.
+/* OpenTP - frontal SDL2 : fenêtre, entrées, rendu du monde et de l'interface.
    Textes en polices TTF du système (SDL2_ttf) si disponible, sinon police bitmap. */
 #include "game.h"
 #include "music.h"
@@ -322,30 +322,31 @@ int main(int argc, char **argv)
     static Game g;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
     char pref[1024] = "", cfg[1100], sav[1100];
-    { char *pp = SDL_GetPrefPath("OpenPark", "OpenPark"); if (pp) { snprintf(pref, sizeof pref, "%s", pp); SDL_free(pp); } }
-    {   /* le projet s'appelait OpenThemePark : réglages et sauvegardes de l'ancien dossier repris une fois */
-        char oldp[1100], a1[1200], b1[1200]; snprintf(oldp, sizeof oldp, "%s", pref);
-        char *k = strstr(oldp, "OpenPark");
-        if (k) {
-            char rest[1100]; snprintf(rest, sizeof rest, "%s", k + 8);
-            char *k2 = strstr(rest, "OpenPark");
-            if (k2) {
-                char tail[1100]; snprintf(tail, sizeof tail, "%s", k2 + 8); *k2 = 0;
-                snprintf(k, sizeof oldp - (size_t)(k - oldp), "OpenThemePark%sOpenThemePark%s", rest, tail);
-                snprintf(a1, sizeof a1, "%sreglages.cfg", pref);
-                FILE *t = fopen(a1, "rb");
-                if (t) fclose(t);
-                else for (int n = -2; n <= 9; n++) {        /* −2 : reglages.cfg, −1 : partie.sav, 1..9 : partieN.sav */
-                    if (n == 0) continue;
-                    const char *nm = n == -2 ? "reglages.cfg" : n == -1 ? "partie.sav" : NULL; char nb[32];
-                    if (!nm) { snprintf(nb, sizeof nb, "partie%d.sav", n); nm = nb; }
-                    snprintf(a1, sizeof a1, "%s%s", oldp, nm); snprintf(b1, sizeof b1, "%s%s", pref, nm);
-                    FILE *fi = fopen(a1, "rb"); if (!fi) continue;
-                    FILE *fo = fopen(b1, "wb"); char buf[8192]; size_t r;
-                    if (fo) { while ((r = fread(buf, 1, sizeof buf, fi)) > 0) fwrite(buf, 1, r, fo); fclose(fo); }
-                    fclose(fi);
-                }
+    { char *pp = SDL_GetPrefPath("OpenTP", "OpenTP"); if (pp) { snprintf(pref, sizeof pref, "%s", pp); SDL_free(pp); } }
+    {   /* le projet s'est appelé OpenThemePark puis OpenPark : réglages et sauvegardes de l'ancien dossier repris une fois */
+        static const char *OLD[2] = { "OpenPark", "OpenThemePark" };
+        char a1[1200], b1[1200];
+        snprintf(a1, sizeof a1, "%sreglages.cfg", pref);
+        FILE *t = pref[0] ? fopen(a1, "rb") : NULL;
+        if (t) fclose(t);
+        else for (int o = 0; o < 2 && pref[0]; o++) {
+            char oldp[1100] = "", *k = strstr(pref, "OpenTP"), *k2 = k ? strstr(k + 6, "OpenTP") : NULL;
+            if (!k2) break;
+            snprintf(oldp, sizeof oldp, "%.*s%s%.*s%s%s", (int)(k - pref), pref, OLD[o], (int)(k2 - k - 6), k + 6, OLD[o], k2 + 6);
+            snprintf(a1, sizeof a1, "%sreglages.cfg", oldp);
+            if (!(t = fopen(a1, "rb"))) continue;
+            fclose(t);
+            for (int n = -2; n <= 9; n++) {                 /* −2 : reglages.cfg, −1 : partie.sav, 1..9 : partieN.sav */
+                if (n == 0) continue;
+                const char *nm = n == -2 ? "reglages.cfg" : n == -1 ? "partie.sav" : NULL; char nb[32];
+                if (!nm) { snprintf(nb, sizeof nb, "partie%d.sav", n); nm = nb; }
+                snprintf(a1, sizeof a1, "%s%s", oldp, nm); snprintf(b1, sizeof b1, "%s%s", pref, nm);
+                FILE *fi = fopen(a1, "rb"); if (!fi) continue;
+                FILE *fo = fopen(b1, "wb"); char buf[8192]; size_t r;
+                if (fo) { while ((r = fread(buf, 1, sizeof buf, fi)) > 0) fwrite(buf, 1, r, fo); fclose(fo); }
+                fclose(fi);
             }
+            break;
         }
     }
     snprintf(cfg, sizeof cfg, "%sreglages.cfg", pref); snprintf(sav, sizeof sav, "%spartie.sav", pref);
@@ -360,7 +361,7 @@ int main(int argc, char **argv)
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");   /* le 1er clic sur la fenêtre compte */
-    SDL_Window *win = SDL_CreateWindow("OpenPark", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    SDL_Window *win = SDL_CreateWindow("OpenTP", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                        UI_W, UI_H, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
     ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) : NULL;
     if (!win || !ren) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
@@ -389,7 +390,7 @@ int main(int argc, char **argv)
         int r = game_init(&g, datadir);
         if (!r) break;
         char m[1300]; snprintf(m, sizeof m, "%s\n%s", T("Pas de Theme Park dans ce dossier."), datadir);
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "OpenPark", m, win);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "OpenTP", m, win);
         found = 0;                                     /* fichiers illisibles : on redemande */
     }
     setup_cfg_write(cfg, datadir);                     /* retenu pour les prochains lancements */
@@ -436,7 +437,7 @@ int main(int argc, char **argv)
         SDL_GetWindowSize(win, &pw, &ph);
         if (pw < 1) pw = 1;
         if (ph < 1) ph = 1;
-        /* taille de l'interface (Options, thème OpenPark) : 1 unité = f points, sans descendre sous 960 × 600 unités */
+        /* taille de l'interface (Options, thème OpenTP) : 1 unité = f points, sans descendre sous 960 × 600 unités */
         float f = g.legacy ? 1.0f : game_ui_zoom(&g) / 100.0f, mw = f > 1.0f ? 960.0f : 1180.0f, mh = f > 1.0f ? 600.0f : 740.0f;
         float sc = f;
         if (pw / sc < mw) sc = pw / mw;
@@ -563,7 +564,7 @@ int main(int argc, char **argv)
         SDL_UpdateTexture(world, NULL, argb, WORLD_W * 4);
         SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
         SDL_RenderClear(ren);
-        int wz = game_world_scale(&g);                    /* ×2, ou le zoom du thème OpenPark */
+        int wz = game_world_scale(&g);                    /* ×2, ou le zoom du thème OpenTP */
         SDL_Rect wdst = { 0, 0, (int)(WORLD_W * wz * hidpi + 0.5f), (int)(WORLD_H * wz * hidpi + 0.5f) };
         SDL_RenderCopy(ren, world, NULL, &wdst);
 

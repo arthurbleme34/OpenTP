@@ -1,4 +1,4 @@
-/* Musique d'OpenPark : morceaux HMP (archives DATA/MUSIC0-*.DAT + .TAB), séquenceur, et deux
+/* Musique d'OpenTP : morceaux HMP (archives DATA/MUSIC0-*.DAT + .TAB), séquenceur, et deux
    sorties au choix :
      - FM : synthèse façon OPL (AdLib / Sound Blaster) avec les instruments DATA/INST.BNK et DRUM.BNK
             (variante MUSIC0-0, celle du pilote FM du jeu) ;

@@ -3,7 +3,7 @@ build/
 build-win/
 dist/
 out/
-OpenPark.app/Contents/MacOS/
+OpenTP.app/Contents/MacOS/
 *.o
 # données d'origine et extraits de MAIN.EXE : jamais dans le dépôt (propriété d'Electronic Arts)
 re/out/

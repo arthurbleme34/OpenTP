@@ -1,4 +1,4 @@
-/* OpenPark - premier lancement : où sont les fichiers de Theme Park ?
+/* OpenTP - premier lancement : où sont les fichiers de Theme Park ?
    Comme CorsixTH, rien n'est fourni : le joueur montre le dossier de sa copie du jeu (GOG, CD…).
    Ce module ne dépend que de l'interface (ui.h) : testable sans fenêtre. */
 #ifndef OTP_SETUP_H

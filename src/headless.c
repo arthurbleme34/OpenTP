@@ -513,7 +513,7 @@ int main(int argc, char **argv)
                     g.w.mname[0][g.w.o[ri].model][0] = 0; g.lg_scr = 0; g.lg_obj = 0;
                 }
             }
-            {   /* zoom à la molette (thème OpenPark) : 2 → 3 → 1 → 2, point sous la souris fixe */
+            {   /* zoom à la molette (thème OpenTP) : 2 → 3 → 1 → 2, point sous la souris fixe */
                 int lg0 = g.legacy; g.legacy = 0; g.lg_scr = 0; frame(&g, 0, 0, 0);
                 int mx = UI_W / 2, my = UI_H / 2, wx0 = g.w.camx + mx / world_zoom;
                 g.ui.mx = mx; g.ui.my = my; g.ui.wheel = 1; game_frame(&g);
@@ -525,7 +525,7 @@ int main(int argc, char **argv)
                 g.ui.wheel = 1; game_frame(&g); g.legacy = lg0; frame(&g, 0, 0, 0);
                 printf("zoom : ×%d (Legacy %d), vue %d × %d\n", world_zoom, g.legacy, world_w, world_h);
             }
-            {   /* thème OpenPark : fenêtres Listes et Carte, emplacements de sauvegarde */
+            {   /* thème OpenTP : fenêtres Listes et Carte, emplacements de sauvegarde */
                 int lg0 = g.legacy; g.legacy = 0; g.lg_scr = 0; g.selected = 0;
                 game_test_win(&g, WIN_LISTS); frame(&g, 0, 0, 0); frame(&g, 0, 0, 0); shot(&g, argv[2], "ui_lists"); game_test_win(&g, WIN_LISTS);
                 game_test_win(&g, WIN_MAP); frame(&g, 0, 0, 0); frame(&g, 0, 0, 0); shot(&g, argv[2], "ui_map"); game_test_win(&g, WIN_MAP);

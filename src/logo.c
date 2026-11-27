@@ -145,7 +145,6 @@ static C4 shade(float px, float py)
     if (wr < wheel_r - R) {
         if (wr < 3.6f) return hex(0xD8403A, 1);             /* moyeu */
         if (wr < 5.3f) return navy;
-        if (dl < 0.6f) return navy;                         /* les pieds, derrière la roue */
         for (int k = 0; k < 8; k++) {                       /* rayons */
             float t = k * 3.14159265f / 4 + 0.39f, dd = fabsf(wx * sinf(t) - wy * cosf(t));
             if (dd < 1.1f && wx * cosf(t) + wy * sinf(t) > 0) return navy;

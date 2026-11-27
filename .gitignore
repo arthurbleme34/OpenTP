@@ -1,0 +1,20 @@
+# compilation et sorties
+build/
+build-win/
+dist/
+out/
+OpenPark.app/Contents/MacOS/
+*.o
+# données d'origine et extraits de MAIN.EXE : jamais dans le dépôt (propriété d'Electronic Arts)
+re/out/
+re/_to_delete/
+*.DAT
+*.TAB
+*.ANI
+*.EXE
+*.GY
+*.sav
+# divers
+.DS_Store
+# notes personnelles (non publiées)
+README.fr.md

@@ -1,0 +1,67 @@
+#include "lang.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Table CP850 -> Unicode pour 0x80..0xFF */
+static const unsigned short CP850[128] = {
+    0xC7,0xFC,0xE9,0xE2,0xE4,0xE0,0xE5,0xE7,0xEA,0xEB,0xE8,0xEF,0xEE,0xEC,0xC4,0xC5,
+    0xC9,0xE6,0xC6,0xF4,0xF6,0xF2,0xFB,0xF9,0xFF,0xD6,0xDC,0xF8,0xA3,0xD8,0xD7,0x192,
+    0xE1,0xED,0xF3,0xFA,0xF1,0xD1,0xAA,0xBA,0xBF,0xAE,0xAC,0xBD,0xBC,0xA1,0xAB,0xBB,
+    0x2591,0x2592,0x2593,0x2502,0x2524,0xC1,0xC2,0xC0,0xA9,0x2563,0x2551,0x2557,0x255D,0xA2,0xA5,0x2510,
+    0x2514,0x2534,0x252C,0x251C,0x2500,0x253C,0xE3,0xC3,0x255A,0x2554,0x2569,0x2566,0x2560,0x2550,0x256C,0xA4,
+    0xF0,0xD0,0xCA,0xCB,0xC8,0x131,0xCD,0xCE,0xCF,0x2518,0x250C,0x2588,0x2584,0xA6,0xCC,0x2580,
+    0xD3,0xDF,0xD4,0xD2,0xF5,0xD5,0xB5,0xFE,0xDE,0xDA,0xDB,0xD9,0xFD,0xDD,0xAF,0xB4,
+    0xAD,0xB1,0x2017,0xBE,0xB6,0xA7,0xF7,0xB8,0xB0,0xA8,0xB7,0xB9,0xB3,0xB2,0x25A0,0xA0,
+};
+
+static char *to_utf8(const unsigned char *s)
+{
+    size_t n = strlen((const char *)s);
+    char *o = malloc(n * 3 + 1), *q = o;
+    for (; *s; s++) {
+        unsigned u = *s < 0x80 ? *s : CP850[*s - 0x80];
+        if (u < 0x80) *q++ = (char)u;
+        else if (u < 0x800) { *q++ = (char)(0xC0 | u >> 6); *q++ = (char)(0x80 | (u & 63)); }
+        else { *q++ = (char)(0xE0 | u >> 12); *q++ = (char)(0x80 | ((u >> 6) & 63)); *q++ = (char)(0x80 | (u & 63)); }
+    }
+    while (q > o && q[-1] == ' ') q--;
+    *q = 0;
+    return o;
+}
+
+int lang_load(Lang *l, const char *path)
+{
+    memset(l, 0, sizeof *l);
+    FILE *f = fopen(path, "rb");
+    if (!f) return -1;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+    unsigned char *d = malloc((size_t)n + 1);
+    if (!d || fread(d, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(d); return -1; }
+    fclose(f);
+    d[n] = 0;
+    /* 0x2E20C : u16 nombre de groupes, puis la taille de chaque groupe, puis les chaînes */
+    int ng = d[0] | d[1] << 8;
+    if (ng > 63) ng = 63;
+    l->ngroup = ng;
+    for (int g = 0, acc = 0; g < ng; g++) { l->gstart[g] = acc; acc += d[2 + 2 * g] | d[3 + 2 * g] << 8; }
+    long p = (long)(ng + 1) * 2;
+    int cap = 4096;                     /* le fichier en contient ~1 200 (26 groupes) */
+    l->s = malloc(sizeof(char *) * cap);
+    while (p < n && l->n < cap) {
+        l->s[l->n++] = to_utf8(d + p);
+        p += (long)strlen((const char *)d + p) + 1;
+    }
+    free(d);
+    return 0;
+}
+
+void lang_free(Lang *l)
+{
+    for (int i = 0; i < l->n; i++) free(l->s[i]);
+    free(l->s);
+    memset(l, 0, sizeof *l);
+}
+
+const char *lang_group(const Lang *l, int g, int k) { return (g >= 0 && g < l->ngroup) ? lang_get(l, l->gstart[g] + k) : ""; }
+const char *lang_get(const Lang *l, int i) { return (i >= 0 && i < l->n) ? l->s[i] : ""; }

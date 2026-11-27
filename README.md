@@ -51,18 +51,62 @@ SDL2 / SDL2_ttf mingw builds (downloaded into `build-win/deps`). Output: `dist/O
 
 ## Two interfaces
 
-- **OpenTP** (default): movable windows, tabs, sortable lists, mouse-wheel zoom, sliders for prices,
-  wages, research budgets and stock orders, ride preview before placing, tooltips on build cards,
-  dangerous-ride alerts. Four themes: **Original style** (default, built from the 1994 screens' own
-  textures), Pixel, Windows 3.1, Platinum (Mac OS 8).
-  Optional enhancements (Options > Enhancements), all off by default: ×8 speed, autosave, a *Views* menu
-  (happiness, hunger, thirst, crowding, litter, queues, ride wear drawn on the park), queue wait times,
-  detailed visitor sheet, monthly history graphs, stereo positional sound, modern click.
+- **OpenTP** (default): a modern interface built on top of the same simulation — see below.
 - **Legacy (1994)**: the original screens, icon bar and controls, exactly as they were (640 × 480).
 
 Pick one under **New game** (two cards), in **Options**, or at any time with **F9**. The simulation is the
 same in both: behaviour follows the original code; original bugs that were fixed are listed in
 `re/NOTES.md`.
+
+## What's new in the OpenTP interface
+
+### Four themes
+
+Same windows, same logic, four looks — switch at any time in **Options > Display**.
+
+| **Original style** (default) | **Pixel** |
+|:---:|:---:|
+| ![Original style theme](docs/screenshots/theme-original.png) | ![Pixel theme](docs/screenshots/theme-pixel.png) |
+| Built from the 1994 screens' own textures: sand panels, blue grain, rounded buttons, the period smiley. | Flat, crisp and colourful, with a red menu bar. |
+| **Windows 3.1** | **Platinum** |
+| ![Windows 3.1 theme](docs/screenshots/theme-win31.png) | ![Platinum theme](docs/screenshots/theme-platinum.png) |
+| Grey bevels and navy title bars, straight out of 1992. | Mac OS 8 / 9 grey, pinstripes and all. |
+
+### Windows instead of full-screen pages
+
+Everything opens in movable windows over the living park: several can stay open, be stacked or rolled up,
+and the game keeps running behind them.
+
+| Ride window | Several windows at once |
+|:---:|:---:|
+| ![Ride window](docs/screenshots/win-ride.png) | ![Several windows](docs/screenshots/win-multi.png) |
+| Price, length, seats, speed and wear at a glance; sign and demolish buttons; details on demand. | Finances, research, park… open side by side, rolled up when you need the space. |
+| **Lists** | **Park map** |
+| ![Lists window](docs/screenshots/win-lists.png) | ![Map window](docs/screenshots/win-map.png) |
+| Every ride, shop and staff member in sortable tables, with a button to jump to each one. | The whole park in a window; click to centre the view. |
+| **Stock orders** | **Visitor sheet** |
+| ![Stock orders window](docs/screenshots/win-orders.png) | ![Visitor sheet](docs/screenshots/win-visitor.png) |
+| Sliders for every warehouse order instead of plus/minus clicking. | Click any visitor to see their thoughts, money, happiness, hunger and thirst. |
+
+Also: mouse-wheel zoom, sliders for prices, wages and research budgets, a ride preview before placing it,
+tooltips on build cards, dangerous-ride alerts.
+
+### Optional enhancements
+
+All off by default, in **Options > Enhancements**, and never active in Legacy mode.
+
+| *Views* menu | Queue wait times |
+|:---:|:---:|
+| ![Views menu](docs/screenshots/view-menu.png) | ![Queue view](docs/screenshots/view-queues.png) |
+| Happiness, hunger, thirst, crowding, litter, queues and ride wear painted on the park. | A clock above each ride shows how long its queue really is. |
+| **Happiness view** | **Monthly history** |
+| ![Happiness view](docs/screenshots/view-happiness.png) | ![History graphs](docs/screenshots/win-history.png) |
+| Spot unhappy corners of the park in one look. | Income, expenses, visitors… month by month, with curves you can overlay. |
+
+Plus: ×8 speed, autosave, a detailed visitor sheet, stereo positional sound, and **Modern click** (right
+click cancels and drags the view; an eraser tool replaces right-click demolition).
+
+![Options window](docs/screenshots/win-options.png)
 
 ## Controls (OpenTP interface)
 

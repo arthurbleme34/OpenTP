@@ -8,6 +8,14 @@ Windows (64-bit).
 version: the `GAME/DATA` folder and `GAME/MAIN.EXE`). Graphics, sounds, texts and rule tables (costs,
 ride stats, animations, sequences…) are all loaded from your files.
 
+![Main menu](docs/screenshots/menu.png)
+
+| OpenPark interface ("Original style" theme) | Legacy interface (as in 1994) |
+|---|---|
+| ![OpenPark interface](docs/screenshots/openpark.png) | ![Legacy interface](docs/screenshots/legacy.png) |
+
+*Screenshots show the original game's graphics, loaded from the player's own copy; they belong to Electronic Arts.*
+
 ## Build and run (Mac)
 
     ./build-mac.sh

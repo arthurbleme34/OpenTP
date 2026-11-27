@@ -119,21 +119,21 @@ static C4 shade(float px, float py)
     int lt; float d = dist(px, py, R + OL + WH + 1, &lt);
     /* la grande roue, dans le O : nacelles suspendues à la jante, pieds en A et socle, rayons, moyeu */
     float wx = px - wheel_x, wy = py - wheel_y, wr = sqrtf(wx * wx + wy * wy);
-    for (int k = 0; k < 6; k++) {                           /* nacelles : elles pendent toujours vers le bas */
+    for (int k = 0; k < 8; k++) {                           /* nacelles : elles pendent toujours vers le bas */
         static const uint32_t CAB[4] = { 0xD8403A, 0x3B7DD8, 0x3FA45A, 0xEF8641 };
-        float a = k * 3.14159265f / 3;
-        float rr = wheel_r - R - 8.0f, ax = wheel_x + rr * cosf(a), ay = wheel_y + rr * sinf(a);
-        float cx = ax, cy = ay - 5.6f;                      /* centre de la cabine */
-        float qx = fabsf(px - cx) - 3.4f, qy = fabsf(py - cy) - 2.5f;   /* boîte arrondie 9 × 7 */
+        float a = k * 3.14159265f / 4 + 0.39f;
+        float rr = wheel_r, ax = wheel_x + rr * cosf(a), ay = wheel_y + rr * sinf(a);
+        float cx = ax, cy = ay - 3.0f;                      /* centre de la cabine */
+        float qx = fabsf(px - cx) - 4.0f, qy = fabsf(py - cy) - 3.0f;   /* boîte arrondie 9 × 7 */
         float ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
         float bd = sqrtf(ox * ox + oy * oy) + (qx > qy ? (qx < 0 ? qx : 0) : (qy < 0 ? qy : 0)) - 1.1f;
-        if (bd < 0 && wr < wheel_r - R) {
-            if (py > cy + 1.2f) return hex(0xFFF3B0, 1);   /* toit */
-            if (py > cy - 0.8f && fabsf(px - cx) < 1.8f && fabsf(px - cx) > 0.5f) return hex(0xBFE6FF, 1);   /* vitres */
+        if (bd < 0) {
+            if (py > cy + 1.6f) return hex(0xFFFFFF, 1);   /* toit */
+            if (py > cy - 1.2f && fabsf(px - cx) < 2.6f && fabsf(px - cx) > 0.7f) return hex(0xBFE6FF, 1);   /* vitres */
             return hex(CAB[k & 3], 1);
         }
-        if (bd < 1.3f && wr < wheel_r - R) return navy;
-        if (fabsf(px - ax) < 0.8f && py < ay + 0.5f && py > cy && wr < wheel_r - R) return navy;   /* tige */
+        if (bd < 1.5f) return navy;
+        if (fabsf(px - ax) < 0.8f && py < ay + 0.5f && py > cy) return navy;   /* tige */
     }
     float dl = 1e9f;                                        /* pieds en A et socle */
     {
@@ -146,8 +146,8 @@ static C4 shade(float px, float py)
         if (wr < 3.6f) return hex(0xD8403A, 1);             /* moyeu */
         if (wr < 5.3f) return navy;
         if (dl < 0.6f) return navy;                         /* les pieds, derrière la roue */
-        for (int k = 0; k < 6; k++) {                       /* rayons */
-            float t = k * 3.14159265f / 3, dd = fabsf(wx * sinf(t) - wy * cosf(t));
+        for (int k = 0; k < 8; k++) {                       /* rayons */
+            float t = k * 3.14159265f / 4 + 0.39f, dd = fabsf(wx * sinf(t) - wy * cosf(t));
             if (dd < 1.1f && wx * cosf(t) + wy * sinf(t) > 0) return navy;
         }
         if (wr > wheel_r - R - 2.2f) return navy;           /* bord intérieur de la jante */

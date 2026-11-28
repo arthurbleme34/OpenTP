@@ -2999,7 +2999,20 @@ static void ic_arc(Ui *u, int cx, int cy, int r, int a0, int a1, int t, uint32_t
         ic_dot(u, cx + (int)(r * cos(rad)), cy + (int)(r * sin(rad)), t, c);
     }
 }
-enum { IC_OPEN, IC_SEATS, IC_TIME, IC_SPEED, IC_INFO, IC_REPAIR, IC_SIGN, IC_DEMOLISH, IC_VIDEO };
+/* Amélioration « Reconstruire à neuf » (remake) : on paie le prix d'achat actuel du modèle, l'attraction reste en
+   place et repart à neuf (usure et compteur de tours +0x3A à zéro). Pas pendant une réparation (ouverte = 0xFF). */
+static void ride_rebuild(Game *g, int i)
+{
+    Obj *r = &g->w.o[i]; Park *p = &g->w.park;
+    if (r->cls != CL_RIDE || r->open == 0xFF) { toast(g, T("Impossible pendant une réparation")); return; }
+    int32_t cost = g->w.r_cost[r->model];
+    if (p->money - p->committed < cost) { toast(g, T("Pas assez d'argent")); return; }
+    ledger(&g->sim, 0, -cost);                     /* catégorie 0 : achat d'attraction */
+    r->wear = 0; r->nrides = 0;
+    char m[32], t[96]; fmt_money(m, sizeof m, cost); snprintf(t, sizeof t, T("Attraction remise à neuf (%s)"), m); toast(g, t);
+}
+
+enum { IC_OPEN, IC_SEATS, IC_TIME, IC_SPEED, IC_INFO, IC_REPAIR, IC_SIGN, IC_DEMOLISH, IC_VIDEO, IC_REBUILD };
 static void draw_icon(Ui *u, int icon, int cx, int cy, int state, uint32_t ink)
 {
     switch (icon) {
@@ -3041,6 +3054,11 @@ static void draw_icon(Ui *u, int icon, int cx, int cy, int state, uint32_t ink)
         ui_rect(u, cx - 10, cy - 11, 16, 9, 1, ink);
         ic_line(u, cx + 6, cy - 11, cx + 11, cy - 7, 2, ink); ic_line(u, cx + 11, cy - 7, cx + 6, cy - 3, 2, ink);
         ui_rect(u, cx + 5, cy - 10, 3, 7, 0, ink);
+        break;
+    case IC_REBUILD:                                         /* deux flèches en cercle (remise à neuf) */
+        ic_arc(u, cx, cy, 9, 20, 160, 3, ink); ic_arc(u, cx, cy, 9, 200, 340, 3, ink);
+        ic_line(u, cx + 9, cy - 1, cx + 13, cy - 6, 2, ink); ic_line(u, cx + 9, cy - 1, cx + 4, cy - 4, 2, ink);
+        ic_line(u, cx - 9, cy + 1, cx - 13, cy + 6, 2, ink); ic_line(u, cx - 9, cy + 1, cx - 4, cy + 4, 2, ink);
         break;
     case IC_VIDEO:                                           /* écran et triangle « lecture » */
         ui_rect(u, cx - 11, cy - 8, 22, 16, 2, ink);
@@ -3323,13 +3341,18 @@ static void ui_info_window(Game *g)
         int blink = (g->frame_count / 12) & 1;
         if (ui_theme == THEME_ORIGINAL) {                                            /* pupitre de 1994 */
             ly += og_ride_deck(g, g->selected, cx0, ly, cw0, &tip, &close) + 10;
-            int vid = movie_exists(g, o->model), n = vid ? 3 : 2, gap = 8, pw = (cw0 - gap * (n - 1)) / n, k;
+            int vid = movie_exists(g, o->model), rb = game_enh(g, E_REBUILD), n = 2 + (vid != 0) + rb, gap = 8, pw = (cw0 - gap * (n - 1)) / n, k, nx = 2;
             k = theme_push(g, cx0, ly, pw, IC_SIGN, T("PANNEAU"), 0xFF3E9E52u, 1, &tip, T("Poser un panneau vers cette attraction"));
             if (k > 0) { g->sign_target = g->selected; g->tool = TOOL_SIGN; toast(g, T("Cliquez une allée ; recliquez pour tourner la flèche")); }
             k = theme_push(g, cx0 + (pw + gap), ly, pw, IC_DEMOLISH, T("DÉMOLIR"), 0xFFD04040u, 1, &tip, T("Démolir l'attraction"));
             if (k > 0) { demolish(s, g->selected); close = 1; }
+            if (rb) {
+                char rt[96], m[32]; fmt_money(m, sizeof m, w->r_cost[o->model]); snprintf(rt, sizeof rt, T("Remettre à neuf pour %s (usure et tours à zéro)"), m);
+                k = theme_push(g, cx0 + nx * (pw + gap), ly, pw, IC_REBUILD, T("À NEUF"), 0xFF2E8BC0u, o->open != 0xFF, &tip, rt); nx++;
+                if (k > 0) ride_rebuild(g, g->selected);
+            }
             if (vid) {
-                k = theme_push(g, cx0 + 2 * (pw + gap), ly, pw, IC_VIDEO, T("FILM"), 0xFF8E6BD4u, 1, &tip, T("Voir le film de présentation de l'attraction"));
+                k = theme_push(g, cx0 + nx * (pw + gap), ly, pw, IC_VIDEO, T("FILM"), 0xFF8E6BD4u, 1, &tip, T("Voir le film de présentation de l'attraction"));
                 if (k > 0 && movie_start(g, 2, o->model, g->selected)) close = 1;
             }
             ly += 44;
@@ -3383,7 +3406,7 @@ static void ui_info_window(Game *g)
         }
         ly += 102;
         {                                                                            /* boutons poussoirs éclairés */
-            int vid = movie_exists(g, o->model), n = vid ? 5 : 4, gap = 8, pw = (cw0 - gap * (n - 1)) / n, k;
+            int vid = movie_exists(g, o->model), rb = game_enh(g, E_REBUILD), n = 4 + (vid != 0) + rb, gap = 8, pw = (cw0 - gap * (n - 1)) / n, k, nx = 4;
             k = theme_push(g, cx0, ly, pw, IC_INFO, g->ride_details ? T("MASQUER") : T("STATS"), 0xFF3A86D4u, 1, &tip, T("Statistiques de l'attraction"));
             if (k > 0) g->ride_details = !g->ride_details;
             k = theme_push(g, cx0 + (pw + gap), ly, pw, IC_REPAIR, o->flags ? T("APPELÉ") : T("RÉPARER"), 0xFFE0A030u, o->open != 0xFF && !o->flags, &tip, T("Appeler le mécanicien libre le plus proche"));
@@ -3392,8 +3415,13 @@ static void ui_info_window(Game *g)
             if (k > 0) { g->sign_target = g->selected; g->tool = TOOL_SIGN; toast(g, T("Cliquez une allée ; recliquez pour tourner la flèche")); }
             k = theme_push(g, cx0 + 3 * (pw + gap), ly, pw, IC_DEMOLISH, T("DÉMOLIR"), 0xFFD04040u, 1, &tip, T("Démolir l'attraction"));
             if (k > 0) { demolish(s, g->selected); close = 1; }
+            if (rb) {
+                char rt[96], m[32]; fmt_money(m, sizeof m, w->r_cost[o->model]); snprintf(rt, sizeof rt, T("Remettre à neuf pour %s (usure et tours à zéro)"), m);
+                k = theme_push(g, cx0 + nx * (pw + gap), ly, pw, IC_REBUILD, T("À NEUF"), 0xFF2E8BC0u, o->open != 0xFF, &tip, rt); nx++;
+                if (k > 0) ride_rebuild(g, g->selected);
+            }
             if (vid) {                                       /* code 14 de la fiche d'origine : le film de l'attraction */
-                k = theme_push(g, cx0 + 4 * (pw + gap), ly, pw, IC_VIDEO, T("FILM"), 0xFF8E6BD4u, 1, &tip, T("Voir le film de présentation de l'attraction"));
+                k = theme_push(g, cx0 + nx * (pw + gap), ly, pw, IC_VIDEO, T("FILM"), 0xFF8E6BD4u, 1, &tip, T("Voir le film de présentation de l'attraction"));
                 if (k > 0 && movie_start(g, 2, o->model, g->selected)) close = 1;
             }
         }
@@ -5120,6 +5148,8 @@ static void ui_options_window(Game *g)
             { E_QUEUETIME, "Attente aux files", "Une horloge au-dessus du guichet des attractions : attente estimée (minutes:secondes en vitesse normale)." },
             { E_PEEPINFO, "Fiche visiteur détaillée", "Ce qu'il fait et ce qui le gêne." },
             { E_GRAPHS, "Historique", "Finances → Historique : visiteurs, bonheur, saleté, argent, mois par mois." },
+            { 0, "Jeu", NULL },
+            { E_REBUILD, "Reconstruire à neuf", "Fiche d'une attraction : payer son prix d'achat actuel pour la remettre à neuf (usure et compteur de tours à zéro), sans la démolir ni la reposer." },
             { 0, "Son", NULL },
             { E_PANSND, "Son positionnel (stéréo)", "Les bruitages suivent la position à l'écran : gauche / droite, plus bas hors de l'écran." },
         };

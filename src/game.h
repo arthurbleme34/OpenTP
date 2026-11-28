@@ -152,8 +152,8 @@ typedef struct {
 
 /* Améliorations (remake, désactivées par défaut, sans effet en Legacy) ; mêmes bits qu'avant pour reglages.cfg */
 enum { E_FAST = 1 << 0, E_AUTOSAVE = 1 << 2, E_HEAT = 1 << 6, E_PEEPINFO = 1 << 7, E_QUEUETIME = 1 << 8, E_GRAPHS = 1 << 9,
-       E_PANSND = 1 << 15, E_RCLICK = 1 << 16,
-       E_ALL = E_FAST | E_AUTOSAVE | E_HEAT | E_PEEPINFO | E_QUEUETIME | E_GRAPHS | E_PANSND | E_RCLICK };
+       E_PANSND = 1 << 15, E_RCLICK = 1 << 16, E_REBUILD = 1 << 17,
+       E_ALL = E_FAST | E_AUTOSAVE | E_HEAT | E_PEEPINFO | E_QUEUETIME | E_GRAPHS | E_PANSND | E_RCLICK | E_REBUILD };
 static inline int game_enh(const Game *g, uint32_t bit) { return !g->legacy && (g->enh & bit); }
 
 int  game_init(Game *g, const char *datadir);

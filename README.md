@@ -128,7 +128,8 @@ All off by default, in **Options > Enhancements**, and never active in Legacy mo
 | ![Happiness view](docs/screenshots/view-happiness.png) | ![History graphs](docs/screenshots/win-history.png) |
 | Spot unhappy corners of the park in one look. | Income, expenses, visitors… month by month, with curves you can overlay. |
 
-Plus: ×8 speed, autosave, a detailed visitor sheet, stereo positional sound, and **Modern click** (right
+Plus: ×8 speed, autosave, a detailed visitor sheet, stereo positional sound, **Rebuild as new** (pay a
+ride's current price to reset its wear and age without demolishing it), and **Modern click** (right
 click cancels and drags the view; an eraser tool replaces right-click demolition).
 
 ![Options window](docs/screenshots/win-options.png)

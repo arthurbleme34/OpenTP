@@ -4580,27 +4580,84 @@ static void ui_fin_window(Game *g)
     if (close) g->window = WIN_NONE;
 }
 
+/* Un tube à essai (dessin du remake) : verre, liquide jusqu'à pct %, bulles qui montent, rebord en haut */
+static void test_tube(Game *g, int x, int y, int w, int h, int pct, uint32_t liq, int done, int seed)
+{
+    Ui *u = &g->ui;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    uint32_t ink = 0xFF0C2C65u, glass = 0xFFEAF6FFu;
+    int r = w / 2;
+    ui_rect(u, x + 3, y + 5, w, h, r, 0x40000000u);                              /* ombre */
+    ui_rect(u, x, y, w, h, r, ink);                                              /* verre */
+    ui_rect(u, x + 2, y + 2, w - 4, h - 4, r - 2, glass);
+    int ix = x + 4, iw = w - 8, ib = y + h - 4, ih = h - 18;                     /* intérieur utile */
+    int lh = ih * pct / 100;
+    if (lh > 0) {
+        int ri = iw / 2, top = ib - lh;
+        uint32_t lt = 0xFF000000u, dk = 0xFF000000u;
+        for (int k = 0; k < 24; k += 8) { int c = (liq >> k) & 255; lt |= (uint32_t)(c + (255 - c) / 2) << k; dk |= (uint32_t)(c * 3 / 4) << k; }
+        ui_rect(u, ix, top, iw, lh, ri, liq);
+        if (lh > 2 * ri) ui_rect(u, ix, top, iw, ri, 0, liq);                    /* surface plate */
+        if (lh > 2 * ri) ui_rect(u, ix + iw - 4, top + 2, 4, lh - ri - 2, 0, dk); /* côté ombré */
+        ui_rect(u, ix, top, iw, 2, 1, lt);                                       /* surface */
+        if (!done && lh > 10 && !g->paused) {                                    /* bulles */
+            for (int b = 0; b < 3; b++) {
+                int span = lh - 6, ph = (int)((g->frame_count / 2 + b * 23 + seed * 11) % (span > 1 ? span : 1));
+                int bx = ix + 3 + (b * 7 + seed * 5) % (iw - 6 > 1 ? iw - 6 : 1), by = ib - 4 - ph, br = 2 + (b == 1);
+                ui_rect(u, bx, by, br * 2, br * 2, br, lt);
+            }
+        }
+    }
+    ui_rect(u, x + 5, y + 10, 3, h - 22, 1, 0xB0FFFFFFu);                        /* reflet du verre */
+    ui_rect(u, x - 4, y - 3, w + 8, 8, 3, ink);                                  /* rebord */
+    ui_rect(u, x - 2, y - 1, w + 4, 4, 2, glass);
+    if (done) {                                                                  /* domaine terminé : bouchon doré */
+        ui_rect(u, x + 2, y - 12, w - 4, 11, 3, ink);
+        ui_rect(u, x + 4, y - 10, w - 8, 7, 2, 0xFFFFD34Du);
+    }
+}
+
 static void ui_research_window(Game *g)
 {
     Park *p = &g->w.park;
-    int wd = 460, h = 600, x = UI_W - wd - 14, y = TOP_H + 14, close = 0, lw = wd - 36;
+    int wd = 460, h = 520, x = UI_W - wd - 14, y = TOP_H + 14, close = 0, lw = wd - 36;
     ui_window(g, 3, &x, &y, wd, h, T("Recherche"), &close);
     Ui *u = &g->ui;
     int ly = y + 56;
-    ui_text(u, x + 18, ly, 13, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, T("Budget mensuel par domaine (payé chaque mois)")); ly += 26;
+    ui_text(u, x + 18, ly, 13, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, T("Budget mensuel par domaine (payé chaque mois)")); ly += 34;
+    /* un tube à essai par domaine : le liquide monte avec l'avancée de la recherche ; dessous, le budget et son curseur */
+    static const uint32_t LIQ[6] = { 0xFFD8403Au, 0xFF3B7DD8u, 0xFF3FA45Au, 0xFFEF8641u, 0xFF9B59D0u, 0xFF2BB5B5u };
+    int colw = lw / 6, th = 150;
     for (int i = 0; i < 6; i++) {
-        char nm[64], v[48]; nice_name(nm, sizeof nm, lang(g, 760 + i));
-        if (p->res_done[i]) snprintf(v, sizeof v, T("terminé"));
-        else snprintf(v, sizeof v, "%d", p->res_budget[i]);
-        int old = p->res_budget[i], nb = old, k = 0;
-        if (p->res_done[i]) stat_line(g, x + 18, ly + 6, lw, nm, v, COL_GOOD);
-        else {                                         /* curseur (pas de 100) ; 0x51780 : budgets non réglables en Simple */
-            ui_text(u, x + 18, ly, 14, FONT_BOLD, COL_TEXT, ALIGN_LEFT, "%s", nm);
-            ui_text(u, x + 18 + lw, ly, 15, FONT_BOLD, COL_GOLD, ALIGN_RIGHT, "%s", v);
-            int hi = p->mode == 0 ? old : old + p->res_free + (9999 - p->res_total);
-            k = ui_slider(u, 100 + i, x + 18, ly + 19, lw, 20, &nb, 0, hi, 100, COL_ACCENT2) && p->mode != 0;
-            ly += 14;
+        int cx = x + 18 + i * colw, mid = cx + colw / 2;
+        int pct = p->res_cost[i] ? (int)((long long)p->res_spent[i] * 100 / p->res_cost[i]) : 100;
+        if (p->res_done[i]) pct = 100;
+        test_tube(g, mid - 17, ly, 34, th, pct, p->res_done[i] ? 0xFFFFC34Du : LIQ[i], p->res_done[i] != 0, i);
+        char t[48]; int yy = ly + th + 8;
+        snprintf(t, sizeof t, "%d %%", pct > 100 ? 100 : pct);
+        ui_text(u, mid, yy, 13, FONT_BOLD, COL_TEXT, ALIGN_CENTER, "%s", t); yy += 18;
+        char nm[64]; nice_name(nm, sizeof nm, lang(g, 760 + i));
+        {   /* nom du domaine, sur deux lignes au besoin (coupé à l'espace le plus proche du milieu) */
+            int fs = 11, n = (int)strlen(nm); char *sp = NULL;
+            for (int c = 0; c < n; c++) if (nm[c] == ' ' && (!sp || abs(c - n / 2) < abs((int)(sp - nm) - n / 2))) sp = nm + c;
+            if (ui_text_width(u, nm, fs, FONT_REGULAR) <= colw - 4 || !sp) {
+                while (fs > 8 && ui_text_width(u, nm, fs, FONT_REGULAR) > colw - 4) fs--;
+                ui_text(u, mid, yy + 6, fs, FONT_REGULAR, COL_MUTED, ALIGN_CENTER, "%s", nm);
+            } else {
+                *sp = 0;
+                while (fs > 8 && (ui_text_width(u, nm, fs, FONT_REGULAR) > colw - 4 || ui_text_width(u, sp + 1, fs, FONT_REGULAR) > colw - 4)) fs--;
+                ui_text(u, mid, yy, fs, FONT_REGULAR, COL_MUTED, ALIGN_CENTER, "%s", nm);
+                ui_text(u, mid, yy + 13, fs, FONT_REGULAR, COL_MUTED, ALIGN_CENTER, "%s", sp + 1);
+            }
         }
+        yy += 30;
+        if (p->res_done[i]) { ui_text(u, mid, yy, 12, FONT_BOLD, COL_GOOD, ALIGN_CENTER, "%s", T("terminé")); continue; }
+        snprintf(t, sizeof t, "%d", p->res_budget[i]);
+        ui_text(u, mid, yy, 14, FONT_BOLD, COL_GOLD, ALIGN_CENTER, "%s", t); yy += 20;
+        int old = p->res_budget[i], nb = old;                    /* curseur (pas de 100) ; 0x51780 : budgets non réglables en Simple */
+        int hi = p->mode == 0 ? old : old + p->res_free + (9999 - p->res_total);
+        int k = ui_slider(u, 100 + i, cx + 4, yy, colw - 8, 16, &nb, 0, hi, 100, LIQ[i]) && p->mode != 0;
         if (k) {   /* même modèle que l'écran d'origine (0x51780) : budgets + points libres (K+0x110) = budget total (K+0x112) */
             if (nb > old) {
                 int d = nb - old, ff = d < p->res_free ? d : p->res_free, rest = d - ff;
@@ -4609,12 +4666,8 @@ static void ui_research_window(Game *g)
             } else p->res_free = (int16_t)(p->res_free + (old - nb));
             p->res_budget[i] = (int16_t)nb;
         }
-        ly += 30;
-        int pct = p->res_cost[i] ? (int)((long long)p->res_spent[i] * 100 / p->res_cost[i]) : 100;
-        ui_rect(u, x + 18, ly, lw, 4, 0, PL_SHADOW);
-        ui_rect(u, x + 18, ly, lw * (pct > 100 ? 100 : pct) / 100, 4, 2, COL_ACCENT2);
-        ly += 10;
     }
+    ly += th + 8 + 18 + 30 + 20 + 16 + 4;
     char v[32]; snprintf(v, sizeof v, "%d", p->res_total);
     stat_line(g, x + 18, ly + 4, lw, T("Budget total"), v, COL_TEXT);
     snprintf(v, sizeof v, "%d", p->res_free);

@@ -207,4 +207,7 @@ Taller objects (trees, walls, buildings) are aligned to the bottom of their tile
 4. ~~Points marked `PROVISOIRE`~~ ✔ (reviewed or decided; the remake's own choices are commented in the code)
 5. Numeric validation against the original game under DOSBox (same save, N days, same counters)
 
-The game data remains the property of Electronic Arts: only the engine is distributed.
+## License
+
+The engine is free software under the **GPL-3.0** (see `LICENSE`). The game data remains the property of
+Electronic Arts: only the engine is distributed.

@@ -5617,9 +5617,12 @@ static void px_box(Ui *u, int x, int y, int w, int h, int p, uint32_t c)
 /* Bouton du menu d'accueil, à la manière des boutons de 1994 (HPANEL-0) : contour noir arrondi, bleu ciel au grain
    d'origine, reflets clairs en haut à gauche, ombre bleu foncé ; survolé = sable (comme l'icône choisie du jeu).
    Sans les fichiers du jeu : couleur unie. `col` : pastille de couleur à gauche (repère de l'entrée). */
-static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32_t col)
+static int menu_btn_sz(Ui *u, int x, int y, int w, int h, const char *label, uint32_t col, int sz, int sel);
+static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32_t col) { return menu_btn_sz(u, x, y, w, h, label, col, 20, 0); }
+/* bouton du menu d'accueil, façon 1994 : bleu granuleux, sable au survol (ou choisi) */
+static int menu_btn_sz(Ui *u, int x, int y, int w, int h, const char *label, uint32_t col, int sz, int sel)
 {
-    int hov = ui_hover(u, x, y, w, h), down = (u->down & 1) && hov, dy = down ? 2 : 0, R = 10;
+    int on = ui_hover(u, x, y, w, h), hov = on || sel, down = (u->down & 1) && on, dy = down ? 2 : 0, R = 10;
     uint32_t f = hov ? 0xFFFFDB86u : 0xFF6DC3FFu, lt = hov ? 0xFFFFF3B0u : 0xFF96EFFFu, dk = hov ? 0xFFEF8641u : 0xFF2859A6u;
     ui_rect(u, x + 4, y + 6, w, h, R, 0x70000000u);                        /* ombre */
     ui_rect(u, x, y + dy, w, h, R, hov ? 0xFF6B3410u : 0xFF0C2C65u);      /* liseré fin, marine (sable : brun) */
@@ -5630,10 +5633,10 @@ static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32
     if (tex >= 0) ui_tile(u, tex, x + 8, y + 7 + dy, w - 16, h - 14, hov ? 3 : 2);
     (void)col;                                                            /* plus de pastille de couleur */
     uint32_t ink = hov ? 0xFF753C14u : 0xFF0C2C65u, glow = hov ? 0x90FFF3B0u : 0x80BAFFFFu;
-    ui_text(u, x + w / 2 + 1, y + dy + (h - 20) / 2 + 1, 20, FONT_BOLD, glow, ALIGN_CENTER, "%s", label);
-    ui_text(u, x + w / 2, y + dy + (h - 20) / 2, 20, FONT_BOLD, ink, ALIGN_CENTER, "%s", label);
+    ui_text(u, x + w / 2 + 1, y + dy + (h - sz) / 2 + 1, sz, FONT_BOLD, glow, ALIGN_CENTER, "%s", label);
+    ui_text(u, x + w / 2, y + dy + (h - sz) / 2, sz, FONT_BOLD, ink, ALIGN_CENTER, "%s", label);
     ui_block(u, x, y, w, h + 6);
-    if (hov && u->pressed) return ui_take(u);
+    if (ui_hover(u, x, y, w, h) && u->pressed) return ui_take(u);
     return 0;
 }
 
@@ -5775,12 +5778,12 @@ static void ui_main_menu(Game *g)
         static int lopen = 0;
         int lw2 = 160, lh2 = 34, lx2 = 20, ly2 = UI_H - 20 - lh2;
         char lab[48]; snprintf(lab, sizeof lab, "%s %s", tr_lang_name(g->lang_id), lopen ? "v" : "^");
-        if (ui_button(u, lx2, ly2, lw2, lh2, lab, 14, lopen ? 3 : 0)) lopen = !lopen;
+        if (menu_btn_sz(u, lx2, ly2, lw2, lh2, lab, 0, 14, lopen)) lopen = !lopen;
         else if (lopen) {
             int hit = 0;
             for (int k = 0; k < TR__COUNT; k++) {
                 int yk = ly2 - (TR__COUNT - k) * (lh2 + 4) - 4;
-                if (ui_button(u, lx2, yk, lw2, lh2, tr_lang_name(k), 14, g->lang_id == k ? 3 : 0)) {
+                if (menu_btn_sz(u, lx2, yk, lw2, lh2, tr_lang_name(k), 0, 14, g->lang_id == k)) {
                     hit = 1; if (g->lang_id != k) { game_set_lang(g, k); settings_save(g); }
                 }
             }

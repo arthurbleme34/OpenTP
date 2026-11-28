@@ -312,7 +312,7 @@ int ui_button(Ui *u, int x, int y, int w, int h, const char *label, int size, in
         return 0;
     }
     if (ui_theme == THEME_ORIGINAL) {                   /* HPANEL-0 : bouton bleu ciel en relief, sable une fois choisi */
-        if (style == 1) ui_rect(u, x - 3, y - 3, w + 6, h + 6, 8, 0xFF000000u);
+        if (style == 1) ui_rect(u, x - 2, y - 2, w + 4, h + 4, 7, 0xFF0C2C65u);   /* bouton par défaut : anneau fin, marine */
         og_button(u, x, y, w, h, style == 3, down, hov);
         if (label && *label) ui_text(u, x + w / 2 + down, y + (h - size) / 2 - 1 + down, size, FONT_BOLD, style == 3 ? COL_TEXT : 0xFF0C2C65u, ALIGN_CENTER, "%s", label);
         ui_block(u, x, y, w, h);

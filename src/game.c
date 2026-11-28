@@ -4242,7 +4242,18 @@ static void ui_awards_window(Game *g)
         ui_window(g, 11, &x, &y, wd, h, title, &close);
         int ix = x + (wd - sw) / 2, iy = y + 48;
         lf_begin(g); lf_scene_mouse(g, ix, iy, sw, sh);
+        /* OpenTP : les deux boutons de la scène (page, fin : 0x238..0x268, 0x148..0x186) sont remplacés par ceux
+           de la fenêtre ; leur clic est ignoré et leur dessin recouvert par le pilier juste au-dessus */
+        if (lmpress && lmx >= 0x234 && lmx <= 0x26C && lmy >= 0x144 && lmy <= 0x18A) lmpress = 0;
         if (aw_scene(g, 1) && !g->auc_confirm && !g->auc_on) g->aw_seen = p->aw_year;
+        {   /* le pilier descend jusqu'au sol : cannelures répétées, puis son pied (0x12C..0x142) posé en bas */
+            int oy = LF_c400 ? 40 : 0, x0 = 0x232, x1 = 0x26E, n = x1 - x0;
+            int f0 = 0x104 + oy, f1 = 0x12C + oy, l0 = 0x12C + oy, lh = 0x16, end = 0x18C + oy;
+            static uint8_t foot[0x16][0x3C];
+            for (int r = 0; r < lh; r++) memcpy(foot[r], &LF.px[(l0 + r) * 640 + x0], (size_t)n);
+            for (int yy = l0; yy < end - lh && yy < 480; yy++) memcpy(&LF.px[yy * 640 + x0], &LF.px[(f0 + (yy - l0) % (f1 - f0)) * 640 + x0], (size_t)n);
+            for (int r = 0; r < lh && end - lh + r < 480; r++) memcpy(&LF.px[(end - lh + r) * 640 + x0], foot[r], (size_t)n);
+        }
         lf_scene_show(g, &AWPAL, ix, iy, sw, sh);
         {   /* détails de fin d'année (0x7C36D) : deux colonnes de cinq lignes, cette année / l'an dernier */
             int ty = iy + sh + 14, cw = (wd - 56 - 24) / 2;
@@ -4262,8 +4273,13 @@ static void ui_awards_window(Game *g)
             }
         }
         char m[48]; fmt_money(m, sizeof m, p->aw_prize);
-        ui_text(u, x + 28, y + h - 50, 17, FONT_BOLD, COL_GOLD, ALIGN_LEFT, T("Prime totale : %s"), m);
-        ui_text(u, x + 28, y + h - 26, 12, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, "%s", T("Cliquez sur une coupe pour lire son diplôme."));
+        ui_text(u, x + 28, y + h - 60, 17, FONT_BOLD, COL_GOLD, ALIGN_LEFT, T("Prime totale : %s"), m);
+        {   /* remplace le bouton « page » de la scène : classement ⇄ coupes */
+            const char *lb = AW_page ? T("Classements par catégorie") : T("Voir les coupes");
+            int bw = ui_text_width(u, lb, 13, FONT_BOLD) + 28;
+            if (ui_button(u, x + 28, y + h - 32, bw, 24, lb, 13, 0)) { AW_page = AW_page ? 0 : 0xE; AW_pop = 0; if (g->music) music_sfx(g->music, 0x1A, 0); }
+            if (AW_page) ui_text(u, x + 28 + bw + 12, y + h - 26, 12, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, "%s", T("Cliquez sur une coupe pour lire son diplôme."));
+        }
         ui_awards_sell(g, x, y, wd, h, x + 28);
         if (!g->auc_confirm && (ui_button(u, x + wd - 160, y + h - 60, 130, 36, T("Continuer"), 16, 1) || close)) g->aw_seen = p->aw_year;
         return;

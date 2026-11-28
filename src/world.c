@@ -438,7 +438,7 @@ static void bus_tick(Sim *s)
     int i = w->bus;
     Obj *b = &w->o[i];
     switch (b->state) {
-    case BUS_ABSENT:
+    case BUS_ABSENT:                                         /* nouvelle partie : le premier bus */
         bus_spawn(s);
         break;
     case BUS_DRIVE:
@@ -453,6 +453,9 @@ static void bus_tick(Sim *s)
                 b->follower = b->next = 0;
                 obj_unplace(s, i);
                 b->state = BUS_ABSENT;
+                /* 0x283A6 suit le passage des objets dans la même image (0x11E93) : le bus repart du bord est au même
+                   top, pas au suivant (relevé G0 → G1 de la comparaison DOS : 1 top de retard par tour) */
+                bus_spawn(s);
                 break;
             }
             /* 0x613CA : arrêt 0x88 sur l'une des 4 voisines (l'arrêt est en rangée 60, le bus roule en rangée 61) */

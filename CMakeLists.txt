@@ -11,7 +11,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(otp_core STATIC src/assets.c src/exe.c src/lang.c src/ui.c src/rules.c src/world.c src/build.c src/peep.c src/ride.c src/staff.c src/economy.c src/game.c src/music.c src/worldmap.c src/negot.c src/rivals.c src/cutscene.c src/i18n.c src/movie.c src/setup.c src/logo.c)
+add_library(otp_core STATIC src/assets.c src/exe.c src/lang.c src/ui.c src/rules.c src/world.c src/build.c src/peep.c src/ride.c src/staff.c src/economy.c src/game.c src/music.c src/worldmap.c src/negot.c src/rivals.c src/cutscene.c src/i18n.c src/movie.c src/setup.c src/logo.c src/dosimport.c)
 target_include_directories(otp_core PUBLIC src)
 if(NOT WIN32)
   target_link_libraries(otp_core PUBLIC m)
@@ -25,6 +25,9 @@ add_executable(otp_headless src/headless.c)
 target_link_libraries(otp_headless otp_core)
 add_executable(otp_regress src/regress.c)
 target_link_libraries(otp_regress otp_core)
+# Comparaison DOS / remake : sauvegarde d'origine importée puis rejouée (src/doscmp.c)
+add_executable(otp_dos src/doscmp.c)
+target_link_libraries(otp_dos otp_core)
 
 # Le jeu
 find_package(SDL2 CONFIG)

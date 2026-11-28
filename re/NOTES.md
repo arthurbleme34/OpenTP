@@ -2927,7 +2927,7 @@ Adresses ci-dessous = adresse de la table + 0xB0000.
 | 0x41EE2 | 4 | graine du hasard 0xD3AF4 (sauvée : rejouer exactement est possible) |
 | 0x41EE6, 0x41EE8 | 2, 2 | 0xD6672, 0xD6674 |
 | 0x41EEA | 0x1E | 0xD441E |
-| 0x41F08 | 0x21CA | 0xD443C (25 × 0x15A) |
+| 0x41F08 | 0x21CA | 0xD443C : fiches B (5 × 0x6C2, B = 0xD443C + joueur × 0x6C2, 0x4615) |
 | 0x440D2 .. 0x440F3 | petits | 0xD665C, 0xD6676, 0xD6670, 0xD666E, 0xD666C, 0xD6678, 0xD663C, 0xD663E, 0xD77A0 (1), 0xD6658, 0xD665A, 0xD6648, 0xD664E, 0xD664A, 0xD6646, 0xD6650, 0xD6644, 0xD779D (1) |
 | 0x440F4 | 0x39D0 | fiches de parc K (25 × 0x250) ; K+0xAE bonheur moyen |
 | 0x47AC4 .. 0x47AC8 | 1, 2, 1, 2 | 0xD7798, 0xD6624, 0xD778D, 0xD661C |
@@ -2949,3 +2949,55 @@ du même nombre) : états des visiteurs (+0x0C) = ceux du remake (8 marche, 10 /
 64…), bonheur +0x54 sur un octet. Attention aux largeurs : l'usure +0x2E est sur 16 bits (le mot suivant est
 un autre champ), « transportés » n'est pas à +0x3C en 32 bits. Prochaine étape : importeur complet
 (champ par champ, d'après le code), puis rejouer de la première sauvegarde à l'horloge de la seconde.
+
+## Comparaison DOS / remake : importeur et premier relevé G0 → G1 — 29 novembre 2026
+
+Outil : `out/otp_dos <DATA> <G0> <G1> [étape 1-4] [graines]` (src/dosimport.c, src/doscmp.c ; CMake : otp_dos).
+Import par étapes cumulatives (1 globales, 2 carte, 3 bâtiments et personnel, 4 visiteurs et bus), puis contrôle
+« G0 = remake juste après l'import » (identique sur tous les compteurs), puis on fait tourner jusqu'à l'horloge de G1.
+`graines` > 1 rejoue avec la graine du hasard décalée : donne la dispersion du remake ; un écart dans la plage n'est
+pas un défaut. Les objets gardent leur numéro d'origine (les liens +0x16, +0x1E, +0x47… restent valables).
+
+Correspondances relevées pendant l'import (largeurs d'après le décompilé) :
+- Liste d'objets d'une case : lien de la case = tête, +2 = suivant, +0 = précédent ; insertion EN TÊTE (0x185C1).
+  Le remake ajoute en queue : l'import garde l'ordre d'origine.
+- Visiteur : +0x4F = n° du joueur une fois le portail passé, −1 avant et après (0x22E22 n'ouvre le portail qu'à −1,
+  0x28752). +0x6F argent sur 16 bits, +0x82 séjour sur 16 bits signé, +0x75 / +0x5B / +0x20 sur 32 bits, +0x18 bits
+  des attractions faites (32 bits), +0x58 sens d'avant, +0xB7 bulle (n° MSTA) et +0xB9 sa durée.
+- Attraction : +0x16 = n° du modèle × 200, +0x13 délai, +0x14 compte à rebours d'image (rechargé à 2 × délai,
+  au départ à délai : 0x31ED3), +0x1C départ, +0x20 boucles (32 bits), +0x34 durée, +0x36 minuterie, +0x3A tours,
+  +0x3C passagers (16 bits), +0x49 entrée, +0x4B ouverte (−1 réparation), +0x61 mécanicien, +0x73 n° de case de sortie.
+- Boutique : +0x16 = n° × 107. Toilettes : +0x16 = n° de décor, utilisations = **+0x3C** (+0x14 vaut 150 et ne
+  bouge pas : ce n'est pas un compteur).
+- **+0x5F** (mécanicien : image à l'arrivée ; attraction : image de l'accident) contient une IMAGE déjà lue dans MSTA
+  (0x333CB : +0x5F = MSTA[0xCD]), le remake un n° d'animation : l'import cherche l'animation qui commence par elle.
+- Bus : +0x45 partants (chaînés par leur +0x45), +0x47 arrivants, +0x49 case de l'arrêt, +0x58 sens, +5 & 1 servi ;
+  numéro de l'objet bus en B+0x2BE.
+- Mécanicien : +0x16 = GUICHET visé (pas l'attraction) ; réservation = +0x4D du guichet.
+- Non sauvés : météo 0xB14CC.. ; 0xD77A2 (parcs créés) recompté sur les fiches J actives ; 0xD668C / 0xD668E
+  (conjoncture) recalculés en fin d'année.
+
+Écarts trouvés et corrigés dans le remake (chacun change tools/regress_ref.txt, voir le commit) :
+1. **K+0xAE** (bonheur moyen, visage de la barre du bas) : le remake sommait tous les visiteurs (`in_park != −1`, or
+   in_park ne vaut jamais −1) puis divisait par les présents : moyenne gonflée par les visiteurs du bus. Corrigé :
+   seulement ceux qui sont dans le parc (+0x4F ≠ −1).
+2. **Fin d'année** (0x7401C) : B+0x6B8, B+0x6BC (partants : tours, nombre) et K+0x43 (Σ bonheur des partants) sont
+   remis à 0. Le remake les gardait, ce qui faussait la pénalité du bus (0x67CD4) l'année suivante.
+3. **J+0x95** : après les six classements, la page du classement général (0x7401C cas 0x0A) remplace la somme des
+   rangs par la place (1 à n), que 0x73347 lit pour la réputation. Le remake gardait la somme : un joueur seul
+   (somme 0) tombait dans le « premier quart » (réputation −8 → 0 dans le relevé, bus de 20 au lieu de 12).
+4. **Séjour +0x82 sur 16 bits** : il déborde (+ nombre d'attractions × 1024 à chaque appel de 0x672A5 quand le
+   visiteur les a toutes faites ; −22 947 dans G0). Le remake (32 bits) montait sans fin. Débordement gardé (bug
+   d'origine, effet : le visiteur redevient « frais » pour les tests de départ).
+5. **Bus** : 0x283A6 suit le passage des objets dans la même image ; le bus repart du bord est au top où il a
+   disparu. Le remake attendait un top (position du bus décalée de 2 cases × 16 dans G1, exacte maintenant).
+
+Relevé après corrections (G0 horloge 22 818 → G1 24 259, 32 graines) : horloge, compteur, bus (position, état,
+passagers 12), réputation, pénalité, prêt, partants, stocks : identiques. Argent 178 960 (DOS 180 128, plage
+176 480 .. 181 445), K+0xAE 650 (652, plage 626 .. 660), visiteurs 80 (79), présents 68 (67), passagers 74 (76),
+ventes 274 (280), cases sales 8 (4, plage 2 .. 11) : tout dans la dispersion du remake.
+Approché ou non importé (à reprendre si un écart apparaît) : champs propres aux nettoyeurs et aux gardes (+0x28,
++0x61, +0x64…), voitures et pièces des circuits, livre de comptes et séries des graphiques, conseiller.
+Pour aller plus loin : des sauvegardes plus rapprochées (quelques centaines de tops) et un parc avec circuit,
+gardes et artistes.
+

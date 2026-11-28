@@ -966,6 +966,14 @@ static void rankings(Sim *s)
         qsort_orig(ord, n, sc[c]);
         for (int r = 0; r < n; r++) { uint8_t *J = JP(idx[ord[r]]); U_(J, 0x95) += (uint16_t)r; B_(J, RANKOFF[c]) = (uint8_t)r; }
     }
+    {   /* 0x7401C, page du classement général (cas 0x0A) : tri sur −(somme des rangs) (0xDE1E0), puis J+0x95 = place + 1
+           (de 1 à n). 0x73347 lit cette place, pas la somme : sans ça, un joueur seul (somme 0) passait dans la tranche
+           « premier quart » de la réputation. Vérifié sur les sauvegardes de test (J+0x95 = 1 après la fin d'année). */
+        int32_t sum[NPLAYERS] = { 0 }; int ord[NPLAYERS];
+        for (int k = 0; k < n; k++) { ord[k] = k; sum[k] = s27(-(int32_t)U_(JP(idx[k]), 0x95)); }
+        qsort_orig(ord, n, sum);
+        for (int r = 0; r < n; r++) U_(JP(idx[ord[r]]), 0x95) = (uint16_t)(r + 1);
+    }
     int np = RV->created ? RV->created : 1;
     for (int i = 0; i < NPLAYERS; i++) {                        /* 0x73347 */
         uint8_t *J = JP(i);

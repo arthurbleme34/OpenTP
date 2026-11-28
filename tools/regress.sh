@@ -12,7 +12,7 @@ if [ "$1" = "--update" ]; then UPDATE=1; shift; fi
 DATA="${1:-../GAME/DATA}"
 TICKS="${2:-60000}"
 mkdir -p out
-SRC=$(ls src/*.c | grep -v -e main_sdl -e music_mac -e headless -e regress)
+SRC=$(ls src/*.c | grep -v -e main_sdl -e music_mac -e headless -e regress -e doscmp)
 cc -O1 -std=gnu99 -w -Isrc -o out/otp_regress src/regress.c $SRC -lm
 out/otp_regress "$DATA" "$TICKS" > out/regress.txt
 if [ $UPDATE = 1 ] || [ ! -f tools/regress_ref.txt ]; then

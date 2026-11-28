@@ -1,0 +1,83 @@
+/* Comparaison DOS / remake : importe une sauvegarde d'origine (G0), fait tourner le remake jusqu'à l'horloge d'une
+   seconde sauvegarde (G1) prise plus tard dans la même partie, puis compare les compteurs.
+   Usage : otp_dos <dossier DATA> <G0> <G1> [étape 1-4] [graines]
+     étape   : import partiel (4 = tout, par défaut) ; en dessous de 3 on ne fait que vérifier l'import
+     graines : nombre de reprises avec une graine du hasard décalée (dispersion du remake ; 1 = graine sauvée seule)
+   Rien des sauvegardes n'est écrit : le relevé va sur la sortie standard. */
+#include "game.h"
+#include "dosimport.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static Game g;
+
+#define NF 27
+static const char *FN[NF] = { "horloge", "compteur 0xD3AF8", "argent J+0x0A", "prêt J+0x12", "bonheur moyen K+0xAE",
+    "présents K+0x1F", "visiteurs (objets)", "employés", "attractions", "boutiques", "passagers Σ+0x3C", "ventes Σ+0x14",
+    "usure Σ+0x2E", "cases sales", "partis B+0x6BC", "Σ bonheur partis K+0x43", "visiteurs de l'année K+0x33",
+    "Σ tours des partis B+0x6B8", "Σ bonheur visiteurs", "Σ argent visiteurs", "Σ faim visiteurs", "Σ séjour visiteurs",
+    "dernier bus K+0x47", "pénalité du bus B+0x6C0", "réputation K+0x21", "bus : x (+6)", "bus : état" };
+static void vec(const DosStats *s, long v[NF])
+{
+    long t[NF] = { s->clock, s->ticks, s->money, s->loan, s->k_happy, s->present, s->peeps, s->staff, s->rides, s->shops,
+                   s->carried, s->served, s->wear, s->dirt_tiles, s->leavers, s->happy_out, s->year_visitors, s->rides_out,
+                   s->peep_happy, s->peep_money, s->peep_food, s->peep_stay,
+                   s->last_bus, s->penalty, s->rep, s->bus_x, s->bus_state };
+    memcpy(v, t, sizeof t);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 4) { fprintf(stderr, "usage : %s <dossier DATA> <G0> <G1> [étape 1-4] [graines]\n", argv[0]); return 2; }
+    int stage = argc > 4 ? atoi(argv[4]) : 4, seeds = argc > 5 ? atoi(argv[5]) : 1;
+    if (seeds < 1) seeds = 1;
+    if (game_init(&g, argv[1])) { fprintf(stderr, "données introuvables\n"); return 2; }
+    DosSave a, b;
+    if (dos_load(&a, argv[2]) || dos_load(&b, argv[3])) { fprintf(stderr, "sauvegarde illisible (304 668 octets attendus)\n"); return 2; }
+    DosStats s0, s1, r0, rr[64];
+    dos_stats_save(&a, &s0); dos_stats_save(&b, &s1);
+    printf("Import de la 1re sauvegarde (étape %d) :\n", stage);
+    dos_import(&g.sim, &a, stage, stdout);
+    dos_stats_world(&g.sim, &r0);
+    long v0[NF], v1[NF], vr0[NF];
+    vec(&s0, v0); vec(&s1, v1); vec(&r0, vr0);
+    printf("\nContrôle de l'import (G0 / remake juste après l'import) :\n");
+    int bad = 0;
+    for (int k = 0; k < NF; k++) if (v0[k] != vr0[k]) { printf("  %-30s %10ld  %10ld\n", FN[k], v0[k], vr0[k]); bad++; }
+    for (int st = 0; st < 96; st++) if (s0.pst[st] != r0.pst[st]) { printf("  visiteurs en état %-12d %10d  %10d\n", st, s0.pst[st], r0.pst[st]); bad++; }
+    if (!bad) printf("  identique\n");
+    if (stage < 4) { dos_free(&a); dos_free(&b); return 0; }
+    if (seeds > 64) seeds = 64;
+    for (int k = 0; k < seeds; k++) {
+        if (k) { dos_import(&g.sim, &a, stage, NULL); g.w.rng ^= (uint32_t)k * 0x9E3779B9u; }
+        g.paused = 0; g.screen = SCREEN_GAME;
+        long guard = 0;
+        while (g.w.clock < s1.clock && guard++ < 200000) game_tick(&g);
+        dos_stats_world(&g.sim, &rr[k]);
+    }
+    printf("\nAprès %ld tops (horloge %ld → %ld)%s :\n", (long)(s1.clock - s0.clock), (long)s0.clock, (long)s1.clock,
+           seeds > 1 ? " ; remake = graine sauvée [min .. max sur les graines]" : "");
+    printf("  %-30s %10s %10s %10s %10s\n", "compteur", "G0", "G1 (DOS)", "remake", "écart");
+    for (int k = 0; k < NF; k++) {
+        long vr[NF], lo = 0, hi = 0;
+        for (int j = 0; j < seeds; j++) { vec(&rr[j], vr); if (!j || vr[k] < lo) lo = vr[k]; if (!j || vr[k] > hi) hi = vr[k]; }
+        vec(&rr[0], vr);
+        printf("  %-30s %10ld %10ld %10ld %+10ld", FN[k], v0[k], v1[k], vr[k], vr[k] - v1[k]);
+        if (seeds > 1) printf("   [%ld .. %ld]%s", lo, hi, v1[k] < lo || v1[k] > hi ? "  hors plage" : "");
+        printf("\n");
+    }
+    printf("  visiteurs par état (+0x0C) :     G0  G1  remake\n");
+    for (int st = 0; st < 96; st++) if (s0.pst[st] || s1.pst[st] || rr[0].pst[st]) printf("    état %-3d %22d %3d %5d\n", st, s0.pst[st], s1.pst[st], rr[0].pst[st]);
+    printf("  par attraction (passagers / usure / tours) :\n");
+    for (int k = 0; k < s1.nride; k++) printf("    n° %d : G0 %d / %d / %d   G1 %d / %d / %d   remake %d / %d / %d\n", k,
+        s0.ride_carried[k], s0.ride_wear[k], s0.ride_nrides[k], s1.ride_carried[k], s1.ride_wear[k], s1.ride_nrides[k],
+        rr[0].ride_carried[k], rr[0].ride_wear[k], rr[0].ride_nrides[k]);
+    printf("  ventes par boutique :");
+    for (int k = 0; k < s1.nshop; k++) printf("  G0 %d G1 %d remake %d ;", s0.shop_served[k], s1.shop_served[k], rr[0].shop_served[k]);
+    printf("\n  stocks :");
+    for (int k = 0; k < NSTOCK; k++) printf("  %d→%d/%d", s0.stock[k], s1.stock[k], rr[0].stock[k]);
+    printf("\n");
+    dos_free(&a); dos_free(&b);
+    return 0;
+}

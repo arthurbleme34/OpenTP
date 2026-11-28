@@ -242,9 +242,10 @@ void econ_month(Sim *s)
         int m = (W->clock % 12000) / 1000;
         P->bus_avg = (int16_t)((m * P->bus_avg + (P->bus_cap & 0xFF)) / (m + 1));
         /* K+0xAE = Σ bonheur (+0x54) des visiteurs dont +0x4F ≠ −1, / présents (K+0x1F) : le visage de la barre du bas
-           (0xB93BC) en dépend ; le remake ne le posait pas (visage toujours « moyen ») */
+           (0xB93BC) en dépend ; le remake ne le posait pas (visage toujours « moyen »). +0x4F vaut −1 avant le portail
+           et après le départ (0x22E22, 0x28752) : c'est in_park du remake (qui ne vaut jamais −1) */
         long hs = 0;
-        for (int i = 1; i < MAX_OBJ; i++) if (W->o[i].cls == CL_PEEP && W->o[i].in_park != -1) hs += W->o[i].happy;
+        for (int i = 1; i < MAX_OBJ; i++) if (W->o[i].cls == CL_PEEP && W->o[i].in_park) hs += W->o[i].happy;
         rivals_player_set_k32(s, 0xAE, P->present > 0 ? (int32_t)(hs / P->present) : 0);
     }
     int32_t wages = 0;
@@ -316,6 +317,10 @@ void econ_year(Sim *s)
     }
     message(s, "Fin de l'année %d : %ld visiteurs, valeur du parc %ld", y, (long)P->year_visitors, (long)P->value);
     P->year_visitors = 0; P->year_entries = 0;
+    /* 0x7401C (fin) : partants de l'année remis à zéro, B+0x6B8 (Σ tours) et B+0x6BC (nombre) ; K+0x43 (Σ bonheur des
+       partants) l'est dans la boucle des fiches du même bloc. Le remake les gardait d'une année sur l'autre (relevé
+       G0 → G1 de la comparaison DOS), ce qui faussait la pénalité du bus (0x67CD4) */
+    P->leavers = 0; P->leaver_rides = 0; P->happy_out = 0;
     W->wcount = 0;                                     /* 0x76ED1, fin de 0x7401C : 0xB14D1 = 0 (pas sur le chemin de la faillite) */
 }
 

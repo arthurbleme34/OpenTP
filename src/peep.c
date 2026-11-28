@@ -17,6 +17,10 @@ enum { SL_WALK = 0, SL_TIRED = 2, SL_HAPPY = 3, SL_SICK = 4, SL_UNHAPPY = 5, SL_
 #define P (&s->w->park)
 
 static int clamp16(int v) { return v < -32000 ? -32000 : v > 32000 ? 32000 : v; }
+/* +0x82 (séjour) est un mot de 16 bits signé dans MAIN.EXE (0x672A5) : il déborde. Un visiteur qui a fait toutes les
+   attractions reçoit + nombre × 1024 à chaque appel et passe en négatif (vu dans les sauvegardes de test, −22 947) :
+   il redevient alors « frais » pour les tests de départ. Gardé tel quel (comportement d'origine). */
+static void stay_add(Obj *o, int v) { o->stay = (int16_t)(o->stay + v); }
 
 void peep_set_walk_anim(Sim *s, Obj *o)
 {
@@ -274,9 +278,9 @@ int peep_mood(Sim *s, int i)
         pen += b >= 15 ? 100 : b >= 12 ? 75 : b >= 9 ? 50 : b > 4 ? 25 : 0;
         pen += T->served * 2 - d->qmax + d->dur;    /* retiré du bonheur, tel quel (signe à vérifier) */
         o->food = o->drink = -1;
-        o->stay += d->dur * 8;
+        stay_add(o, d->dur * 8);
     }
-    if (o->state == P_VOMIT) { pen += 300; o->food -= 8; o->drink -= 4; o->stay += 3000; }
+    if (o->state == P_VOMIT) { pen += 300; o->food -= 8; o->drink -= 4; stay_add(o, 3000); }
     int16_t *needs[2] = { &o->food, &o->drink };
     for (int k = 0; k < 2; k++) {
         int v = *needs[k];
@@ -291,16 +295,16 @@ int peep_mood(Sim *s, int i)
         if (W->r_excite[r->model] > 49) pen -= r->wear >> 5;
     }
     if (o->state == P_WALK) {
-        o->stay += 32 - o->happy / 128 - (4 - rnd(s, 8));
+        stay_add(o, 32 - o->happy / 128 - (4 - rnd(s, 8)));
         if (o->calls % 4 == 0) pen += s3;
     }
     if (o->state == P_LOST) {
-        o->stay += 128 - o->happy / 128 - (8 - rnd(s, 16));
+        stay_add(o, 128 - o->happy / 128 - (8 - rnd(s, 16)));
         pen += s3 + 2;
     }
     if (o->stay > 8000 && o->calls % 4 == 0) pen += (o->stay - 8000) / 256;
     o->happy = (int16_t)clamp16(o->happy - pen);
-    if (o->rides == P->nrides) o->stay += P->nrides * 1024;
+    if (o->rides == P->nrides) stay_add(o, P->nrides * 1024);
     return 0;
 }
 
@@ -1210,7 +1214,7 @@ void peep_tick(Sim *s, int i)
        le cas w & 8 (beau temps) n'est jamais tiré par 0x12B1F */
     int wt = W->weather;
     if ((wt & 0xF) && !(W->ticks & 15)) {
-        if (wt & 8) { o->happy = (int16_t)(o->happy + wt / 4 + 1); o->stay -= wt + 8; o->last -= wt / 2 + 8; }
-        else if (!o->umbrella) { o->happy = (int16_t)(o->happy - (wt / 2 + 1)); o->stay += 2 * wt + 8; o->last += wt + 8; }
+        if (wt & 8) { o->happy = (int16_t)(o->happy + wt / 4 + 1); stay_add(o, -(wt + 8)); o->last -= wt / 2 + 8; }
+        else if (!o->umbrella) { o->happy = (int16_t)(o->happy - (wt / 2 + 1)); stay_add(o, 2 * wt + 8); o->last += wt + 8; }
     }
 }

@@ -1,6 +1,7 @@
 # compilation et sorties
 build/
 build-win/
+build-msys2/
 dist/
 out/
 OpenTP.app/Contents/MacOS/

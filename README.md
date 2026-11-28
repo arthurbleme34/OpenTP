@@ -43,9 +43,20 @@ language.
 
 ## Windows
 
+**On Windows**, install [MSYS2](https://www.msys2.org) once (`winget install MSYS2.MSYS2`), then double-click
+or run:
+
+    build-windows.bat
+
+It installs the compiler, CMake, SDL2 and SDL2_ttf through MSYS2's package manager (first run only) and
+builds `dist\OpenTP-win64\OpenTP.exe` with the DLLs it needs. MSYS2 in another folder: `set MSYS2_ROOT=D:\msys64`
+first. Already in an *MSYS2 UCRT64* terminal: `sh tools/build-msys2.sh`.
+
+**From a Mac or Linux**,
+
     ./build-windows.sh
 
-cross-compiles from a Mac (or Linux) with mingw-w64 (installed via Homebrew if needed) and the official
+cross-compiles with mingw-w64 (installed via Homebrew if needed) and the official
 SDL2 / SDL2_ttf mingw builds (downloaded into `build-win/deps`). Output: `dist/OpenTP-win64.zip`
 (`OpenTP.exe` + DLLs, no game data). Saves and settings: `%APPDATA%\OpenTP\OpenTP\`.
 

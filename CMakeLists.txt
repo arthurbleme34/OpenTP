@@ -33,7 +33,8 @@ if(SDL2_FOUND)
   # Windows (mingw) : SDL2 et SDL2_ttf liées dans l'exe, ainsi que libgcc / libstdc++ (moteur de texte de SDL2_ttf) :
   # un seul fichier, aucune DLL à fournir
   set(OTP_STATIC OFF)
-  if(MINGW AND TARGET SDL2::SDL2-static)
+  option(OTP_WIN_STATIC "Windows (mingw) : SDL2 liée dans l'exe (OFF : DLL, cas de MSYS2)" ON)
+  if(MINGW AND OTP_WIN_STATIC AND TARGET SDL2::SDL2-static)
     set(OTP_STATIC ON)
   endif()
   if(TARGET SDL2::SDL2main)

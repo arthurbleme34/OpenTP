@@ -5544,10 +5544,10 @@ static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32
     int hov = ui_hover(u, x, y, w, h), down = (u->down & 1) && hov, dy = down ? 2 : 0, R = 10;
     uint32_t f = hov ? 0xFFFFDB86u : 0xFF6DC3FFu, lt = hov ? 0xFFFFF3B0u : 0xFF96EFFFu, dk = hov ? 0xFFEF8641u : 0xFF2859A6u;
     ui_rect(u, x + 4, y + 6, w, h, R, 0x70000000u);                        /* ombre */
-    ui_rect(u, x, y + dy, w, h, R, 0xFF000000u);
-    ui_rect(u, x + 2, y + 2 + dy, w - 4, h - 4, R - 2, down ? lt : dk);
-    ui_rect(u, x + 2, y + 2 + dy, w - 7, h - 7, R - 2, down ? dk : lt);
-    ui_rect(u, x + 5, y + 5 + dy, w - 10, h - 10, R - 4, f);
+    ui_rect(u, x, y + dy, w, h, R, hov ? 0xFF6B3410u : 0xFF0C2C65u);      /* liseré fin, marine (sable : brun) */
+    ui_rect(u, x + 1, y + 1 + dy, w - 2, h - 2, R - 1, down ? lt : dk);
+    ui_rect(u, x + 1, y + 1 + dy, w - 5, h - 5, R - 1, down ? dk : lt);
+    ui_rect(u, x + 4, y + 4 + dy, w - 8, h - 8, R - 3, f);
     int tex = hov ? ui_tex_face : ui_tex_blue;
     if (tex >= 0) ui_tile(u, tex, x + 8, y + 7 + dy, w - 16, h - 14, hov ? 3 : 2);
     (void)col;                                                            /* plus de pastille de couleur */

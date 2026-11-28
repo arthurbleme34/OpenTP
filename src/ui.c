@@ -201,7 +201,7 @@ static void og_button(Ui *u, int x, int y, int w, int h, int sel, int down, int 
              dk = sel ? 0xFFEF8641u : 0xFF3C79D7u, dk2 = sel ? 0xFFC37124u : 0xFF2859A6u;
     int r = h >= 20 && w >= 20 ? 5 : 3;                /* coins arrondis comme les boutons d'origine */
     uint32_t a = down ? dk : lt, b = down ? lt : dk;
-    ui_rect(u, x, y, w, h, r, 0xFF000000u);
+    ui_rect(u, x, y, w, h, r, sel ? 0xFF6B3410u : 0xFF0C2C65u);     /* liseré fin, marine (sable : brun) plutôt que noir */
     ui_rect(u, x + 1, y + 1, w - 2, h - 2, r - 1, b);                 /* bas / droite */
     ui_rect(u, x + 1, y + 1, w - 4, h - 4, r - 1, a);                 /* haut / gauche */
     ui_rect(u, x + 3, y + 3, w - 6, h - 6, r > 3 ? r - 2 : 1, f);

@@ -4589,8 +4589,10 @@ static void test_tube(Game *g, int x, int y, int w, int h, int pct, uint32_t liq
     uint32_t ink = 0xFF0C2C65u, glass = 0xFFEAF6FFu;
     int r = w / 2;
     ui_rect(u, x + 3, y + 5, w, h, r, 0x40000000u);                              /* ombre */
-    ui_rect(u, x, y, w, h, r, ink);                                              /* verre */
+    ui_rect(u, x, y, w, h, r, ink);                                              /* verre : fond arrondi, haut droit */
+    ui_rect(u, x, y, w, r + 2, 0, ink);
     ui_rect(u, x + 2, y + 2, w - 4, h - 4, r - 2, glass);
+    ui_rect(u, x + 2, y + 2, w - 4, r, 0, glass);
     int ix = x + 4, iw = w - 8, ib = y + h - 4, ih = h - 18;                     /* intérieur utile */
     int lh = ih * pct / 100;
     if (lh > 0) {
@@ -4613,12 +4615,8 @@ static void test_tube(Game *g, int x, int y, int w, int h, int pct, uint32_t liq
     if (!done) for (int k = 1; k < 6; k++)                                       /* graduations */
         ui_rect(u, x + w - 10, y + h - 4 - (h - 18) * k / 6, k == 3 ? 7 : 4, 1, 0, 0x900C2C65u);
     if (hov) { ui_rect(u, x - 1, y - 1, w + 2, 2, 1, 0xFFFFFFFFu); }
-    ui_rect(u, x - 4, y - 3, w + 8, 8, 3, ink);                                  /* rebord */
-    ui_rect(u, x - 2, y - 1, w + 4, 4, 2, glass);
-    if (done) {                                                                  /* domaine terminé : bouchon doré */
-        ui_rect(u, x + 2, y - 12, w - 4, 11, 3, ink);
-        ui_rect(u, x + 4, y - 10, w - 8, 7, 2, 0xFFFFD34Du);
-    }
+    ui_rect(u, x - 4, y - 3, w + 8, 7, 0, ink);                                  /* rebord, droit */
+    ui_rect(u, x - 2, y - 1, w + 4, 3, 0, glass);
 }
 
 static void ui_research_window(Game *g)

@@ -41,24 +41,38 @@ onto that screen. The choice is saved in `reglages.cfg` (key `donnees=`); to cha
 (`opentp /path/to/game`) always wins. The first launch uses the OpenTP interface, in the system
 language.
 
-## Windows
+## Build and run (Windows)
 
-**On Windows**, install [MSYS2](https://www.msys2.org) once (`winget install MSYS2.MSYS2`), then double-click
-or run:
+You need your own copy of Theme Park (for example the GOG version). Nothing from the game is included.
 
-    build-windows.bat
+1. **Install MSYS2** (once). It provides the compiler and libraries. Either download the installer from
+   [msys2.org](https://www.msys2.org) and keep the default folder `C:\msys64`, or run in a terminal:
 
-It installs the compiler, CMake, SDL2 and SDL2_ttf through MSYS2's package manager (first run only) and
-builds `dist\OpenTP-win64\OpenTP.exe` with the DLLs it needs. MSYS2 in another folder: `set MSYS2_ROOT=D:\msys64`
-first. Already in an *MSYS2 UCRT64* terminal: `sh tools/build-msys2.sh`.
+       winget install MSYS2.MSYS2
 
-**From a Mac or Linux**,
+2. **Get the source code**: on this page, *Code > Download ZIP* and unzip it, or with Git:
+
+       git clone https://github.com/arthurbleme34/OpenTP.git
+
+3. **Build**: in the OpenTP folder, double-click **`build-windows.bat`** (or run it from a terminal).
+   The first run installs GCC, CMake, Ninja, SDL2 and SDL2_ttf through MSYS2 (a few minutes); later runs
+   only rebuild.
+
+4. **Play**: launch `dist\OpenTP-win64\OpenTP.exe`. On first launch, show it your Theme Park folder (the one
+   containing `MAIN.EXE` and `DATA`), or drag the folder onto the window.
+
+Saves and settings: `%APPDATA%\OpenTP\OpenTP\`. The whole `dist\OpenTP-win64` folder (exe + DLLs) can be
+copied elsewhere or zipped and shared.
+
+If MSYS2 is not in `C:\msys64`, type `set MSYS2_ROOT=D:\path\to\msys64` in the terminal before running
+`build-windows.bat`. Already in an *MSYS2 UCRT64* terminal? `sh tools/build-msys2.sh` does the same.
+
+### Cross-compiling for Windows from a Mac or Linux
 
     ./build-windows.sh
 
-cross-compiles with mingw-w64 (installed via Homebrew if needed) and the official
-SDL2 / SDL2_ttf mingw builds (downloaded into `build-win/deps`). Output: `dist/OpenTP-win64.zip`
-(`OpenTP.exe` + DLLs, no game data). Saves and settings: `%APPDATA%\OpenTP\OpenTP\`.
+uses mingw-w64 (installed via Homebrew if needed) and the official SDL2 / SDL2_ttf mingw builds
+(downloaded into `build-win/deps`). Output: `dist/OpenTP-win64.zip` (a single `OpenTP.exe`, no game data).
 
 ## Two interfaces
 

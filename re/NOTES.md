@@ -2901,3 +2901,12 @@ B_(J,0) == 1). Après une vingtaine d'années de jeu, le produit dépasse 2^31 :
 il repart en négatif. Le remake reproduit ce débordement modulo 2^32 (macro IMUL32, sim.h) au lieu de
 laisser un comportement indéfini en C : le résultat est identique à l'original, la référence de
 non-régression ne change pas. Bug d'origine non corrigé (à décider : plafonner le coût changerait la partie).
+
+## Usure : elle accélère avec l'âge de l'attraction
+
+À chaque départ (manèges à cycles) : usure += (7 − délai) + durée / 256 + tours / 6, où « tours » est le
+compteur +0x3A de l'attraction. Il n'est mis à 0 qu'à la construction (0x2EBB7) et jamais remis à zéro ensuite,
+ni par les réparations : une attraction ancienne s'use donc de plus en plus vite et finit par devoir être
+remplacée. L'original lit ce compteur en non signé (ushort / 6) : repris tel quel. Les attractions sans
+cycle (passagers comptés un par un) s'usent à vitesse constante. +0x3A > 64 : l'attraction est signalée
+comme dangereuse (0x68E34, +0xA5).

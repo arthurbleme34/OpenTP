@@ -267,7 +267,7 @@ static void ride_depart(Sim *s, int i)
 {
     Obj *r = &W->o[i];
     r->nrides++;
-    r->wear += (7 - r->delay) + r->ride_time / 256 + r->nrides / 6;
+    r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
     if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
     r->ftick = 0; r->timer = r->ride_time; r->loops = 0; r->show_idx = 0;
     if (!ride_accident(s, i)) r->phase = 1;     /* 0x31ED3 : 0x65F71, sinon phase 1 */
@@ -1003,7 +1003,7 @@ static void mono_station(Sim *s, int i)
             for (int k = r->lp_list ? r->lp_list : i; k; k = W->o[k].lp_next) { W->o[k].carried++; W->o[k].aboard++; }
             if (++c->carried > 1) {                          /* 2 passagers : départ (0x31ED3) */
                 r->nrides++;
-                r->wear += (7 - r->delay) + r->ride_time / 256 + r->nrides / 6;
+                r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
                 if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
                 r->phase = 1;
             }
@@ -1114,7 +1114,7 @@ static void coaster_station(Sim *s, int i)
             r->carried++;
             if (++r->aboard >= r->seats) {               /* 0x31ED3 */
                 r->nrides++;
-                r->wear += (7 - r->delay) + r->ride_time / 256 + r->nrides / 6;
+                r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
                 if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
                 r->phase = 1;
             }

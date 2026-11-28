@@ -15,6 +15,7 @@ extern int world_w, world_h, world_zoom;
 #define MAX_DEFS 80
 #define TOP_H 52             /* barre du haut (coordonnées interface) */
 #define BOTTOM_H 176         /* panneau de construction */
+#define BUILD_MIN_H 26       /* panneau de construction replié : la barre de titre seule */
 
 enum { K_LEFT, K_RIGHT, K_UP, K_DOWN, K_TAB, K_PGUP, K_PGDN, K_ENTER, K_ESC, K_SPACE,
        K_1, K_2, K_3, K_4, K_P, K_F, K_O, K_F1, K_F2, K_F3, K_F4, K_F5, K_F6, K_F7, K_PLUS, K_MINUS, K_R,
@@ -131,6 +132,7 @@ typedef struct {
     int drag, dragx, dragy, painting, lastx, lasty;
     int hover_tx, hover_ty;
     char toast[240]; int toast_timer;
+    int build_min;                              /* palette Construction repliée (thème OpenTP, Tab) */
     int has_save, new_diff, new_mode, ng_pick;   /* ng_pick : cartes OpenTP / Legacy de « Nouvelle partie » */
     /* nouvelle partie : formulaire (LANG groupe 22) et carte du monde */
     char np_name[32], np_nick[32], np_park[40];

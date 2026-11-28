@@ -118,6 +118,7 @@ click cancels and drags the view; an eraser tool replaces right-click demolition
 | click a building, visitor or staff member | info sheet (settings, demolish, sign…) |
 | top menus | Park, Finances, Research, Thoughts, Stock market, Stock, Lists, Map |
 | ⏸ ▶ ▶▶ ▶▶▶ pill, Space | pause and speed |
+| Tab, or the arrow on its title bar | fold / unfold the Build bar |
 | F | fireworks |
 | mouse wheel | zoom; on a slider: fine adjustment |
 | arrow keys | scroll the park |

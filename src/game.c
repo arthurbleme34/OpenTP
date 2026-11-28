@@ -1769,7 +1769,7 @@ static void ui_advisor_corner(Game *g)
 {
     Ui *u = &g->ui;
     if (g->adv_img < 0) return;
-    int w = 62, h = 74, x = 8, y = (g->legacy ? UI_H - 44 * 2 : UI_H - BOTTOM_H) - h - 2;
+    int w = 62, h = 74, x = 8, y = (g->legacy ? UI_H - 44 * 2 : UI_H - (g->build_min ? BUILD_MIN_H : BOTTOM_H)) - h - 2;
     int hov = ui_hover(u, x, y, w, h);
     if (g->adv_bubble > 0 && !g->paused) g->adv_bubble--;
     const char *msg = g->adv_hn ? g->adv_hist[0] : T("Bonjour ! Je vous donnerai ici mes conseils.");
@@ -2791,8 +2791,22 @@ static void ui_build_panel(Game *g)
 {
     Ui *u = &g->ui;
     Park *p = &g->w.park;
-    int y0 = UI_H - BOTTOM_H - (g->legacy ? 44 * 2 : 0), px = 6, pw = UI_W - 12, ph = BOTTOM_H - 6;
+    int bh = g->build_min && !g->legacy ? BUILD_MIN_H : BOTTOM_H;
+    int y0 = UI_H - bh - (g->legacy ? 44 * 2 : 0), px = 6, pw = UI_W - 12, ph = bh - 6;
     int ty = y0 + ui_palette(u, px, y0, pw, ph, T("Construction"));   /* palette flottante Platinum */
+    {   /* bouton replier / déplier (remake), à droite de la barre de titre ; Tab fait de même */
+        int bw2 = 26, bx2 = px + pw - bw2 - 4, by2 = y0 + 2, bhh = ty - y0 - 4;
+        int hov = ui_hover(u, bx2, by2, bw2, bhh);
+        uint32_t ink = ui_tc(TC_TITLETEXT);
+        if (hov) ui_rect(u, bx2, by2, bw2, bhh, 3, 0x40FFFFFFu);
+        int cx2 = bx2 + bw2 / 2, cy2 = by2 + bhh / 2;
+        for (int k = 0; k < 5; k++) {                       /* chevron : vers le bas pour replier, vers le haut pour déplier */
+            int row = g->build_min ? cy2 - 2 + k : cy2 + 2 - k;
+            ui_rect(u, cx2 - 1 - k, row, 2 + 2 * k, 1, 0, ink);
+        }
+        if (hov && u->pressed) { ui_take(u); g->build_min = !g->build_min; settings_save(g); }
+    }
+    if (g->build_min && !g->legacy) return;
     static const char *CATS[CAT__COUNT] = { "Attractions", "Boutiques", "Allées & équipements", "Personnel", "Démolir" };
     int x = px + 12, tabh = 24, ly = ty + 4 + tabh;              /* onglets, puis le panneau qu'ils ouvrent */
     /* zone de liste blanche (creusée), dessinée avant les onglets : l'onglet choisi s'y raccorde */
@@ -4818,7 +4832,7 @@ static void settings_save(const Game *g)
     if (f) {
         fprintf(f, "musique=%d\nbruitages=%d\nannonces=%d\ninterface=%d\ntheme=%d\ntheme_v=3\nclic_droit=%d\ntaille_interface=%d\nlangue=%d\nsvga=%d\nbus_manuel=%d\nvol_bruitages=%d\n", g->music ? music_mode(g->music) : 0,
                 g->music ? music_sfx_enabled(g->music) : 1, !g->no_news_popup, g->legacy, g->theme, g->rclick_destroy, g->ui_zoom, g->lang_id, g->lg_svga, g->bus_manual, g->music ? music_sfx_gain(g->music) : 100);
-        fprintf(f, "ameliorations=%u\nsauvegarde_auto_mois=%d\n", g->enh, g->enh_save_months);
+        fprintf(f, "ameliorations=%u\nsauvegarde_auto_mois=%d\nconstruction_repliee=%d\n", g->enh, g->enh_save_months, g->build_min);
         if (g->music)
             fprintf(f, "vol_musique=%d\nvol_musique_attractions=%d\nvol_musique_evenements=%d\nvol_ambiance=%d\nvol_interface=%d\n",
                     music_volume(g->music), music_cat_gain(g->music, MUSIC_CAT_RIDE), music_cat_gain(g->music, MUSIC_CAT_EVENT),
@@ -4843,7 +4857,7 @@ void game_settings_load(Game *g)
             else if (!strcmp(k, "taille_interface")) uz = v; else if (!strcmp(k, "langue")) ln = v; else if (!strcmp(k, "svga")) g->lg_svga = v == 1; else if (!strcmp(k, "bus_manuel")) g->bus_manual = v == 1; else if (!strcmp(k, "vol_bruitages")) sg = v;
             else if (!strcmp(k, "vol_musique")) mv = v; else if (!strcmp(k, "vol_musique_attractions")) gr = v; else if (!strcmp(k, "vol_musique_evenements")) ge = v;
             else if (!strcmp(k, "vol_ambiance")) ga = v; else if (!strcmp(k, "vol_interface")) gu = v;
-            else if (!strcmp(k, "ameliorations")) g->enh = (uint32_t)v & E_ALL; else if (!strcmp(k, "sauvegarde_auto_mois")) g->enh_save_months = v;
+            else if (!strcmp(k, "ameliorations")) g->enh = (uint32_t)v & E_ALL; else if (!strcmp(k, "sauvegarde_auto_mois")) g->enh_save_months = v; else if (!strcmp(k, "construction_repliee")) g->build_min = v != 0;
         }
         fclose(f);
     }
@@ -6406,6 +6420,7 @@ void game_key(Game *g, int key, int down)
     }
     if (key == K_SPACE || key == K_P) g->paused = !g->paused;
     if (key >= K_F1 && key <= K_F7) { static const int FK[7] = { WIN_PARK, WIN_FIN, WIN_RESEARCH, WIN_THOUGHTS, WIN_STOCK, WIN_ORDERS, WIN_LISTS }; if (!g->legacy) win_toggle(g, FK[key - K_F1]); }   /* F1 parc … F6 stocks */
+    if (key == K_TAB && !g->legacy && g->screen == SCREEN_GAME) { g->build_min = !g->build_min; settings_save(g); return; }   /* remake : replier la palette Construction */
     if (key == K_F) { toggle_fireworks(g); return; }   /* 0x13BF3 : code clavier 0x21 */
     if (key == K_R && g->legacy) { g->lg_svga = !g->lg_svga; settings_save(g); return; }   /* 0x140AF : code 0x13, VGA / SVGA */
     if (key == K_O) {                                  /* touche O : ouvrir / fermer le parc (LANG 25 n° 16) */

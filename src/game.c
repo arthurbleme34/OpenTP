@@ -5536,9 +5536,7 @@ static int menu_btn(Ui *u, int x, int y, int w, int h, const char *label, uint32
     ui_rect(u, x + 5, y + 5 + dy, w - 10, h - 10, R - 4, f);
     int tex = hov ? ui_tex_face : ui_tex_blue;
     if (tex >= 0) ui_tile(u, tex, x + 8, y + 7 + dy, w - 16, h - 14, hov ? 3 : 2);
-    ui_rect(u, x + 18, y + h / 2 - 7 + dy, 14, 14, 7, 0xFF000000u);       /* pastille de couleur */
-    ui_rect(u, x + 19, y + h / 2 - 6 + dy, 12, 12, 6, col);
-    ui_rect(u, x + 21, y + h / 2 - 4 + dy, 4, 3, 1, 0xA0FFFFFFu);
+    (void)col;                                                            /* plus de pastille de couleur */
     uint32_t ink = hov ? 0xFF753C14u : 0xFF0C2C65u, glow = hov ? 0x90FFF3B0u : 0x80BAFFFFu;
     ui_text(u, x + w / 2 + 1, y + dy + (h - 20) / 2 + 1, 20, FONT_BOLD, glow, ALIGN_CENTER, "%s", label);
     ui_text(u, x + w / 2, y + dy + (h - 20) / 2, 20, FONT_BOLD, ink, ALIGN_CENTER, "%s", label);

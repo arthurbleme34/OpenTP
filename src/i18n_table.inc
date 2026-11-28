@@ -555,3 +555,4 @@
 { { "voir", "view", "ansehen", "vedi", "ver" } },
 { { "ouvert", "shown", "offen", "aperto", "abierto" } },
 { { "Effacer : démolir allées, décors, constructions", "Erase: demolish paths, scenery, buildings", "Löschen: Wege, Deko, Gebäude abreißen", "Cancella: demolisci viali, decorazioni, costruzioni", "Borrar: demoler caminos, decorados, construcciones" } },
+{ { "Glissez dans un tube pour régler son budget ; la barre dessous : l'avancée.", "Drag in a tube to set its budget; the bar below shows progress.", "Im Röhrchen ziehen, um das Budget einzustellen; der Balken darunter zeigt den Fortschritt.", "Trascina in una provetta per regolarne il budget; la barra sotto mostra l'avanzamento.", "Arrastra en un tubo para ajustar su presupuesto; la barra de abajo muestra el avance." } },

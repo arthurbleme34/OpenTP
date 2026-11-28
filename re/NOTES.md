@@ -2910,3 +2910,42 @@ ni par les réparations : une attraction ancienne s'use donc de plus en plus vit
 remplacée. L'original lit ce compteur en non signé (ushort / 6) : repris tel quel. Les attractions sans
 cycle (passagers comptés un par un) s'usent à vitesse constante. +0x3A > 64 : l'attraction est signalée
 comme dangereuse (0x68E34, +0xA5).
+
+## Sauvegardes d'origine (SAVE/<nom>.G0 .. .G9, .GY, .GD) — décodage pour la comparaison DOS / remake
+
+Écrites par 0x2DF12, relues par 0x2E035 : la suite des blocs de la table 0xB1515 (8 octets par entrée :
+adresse, taille ; les trois premières adresses sont recopiées de 0xD3B00 / 0xD3B08 / 0xD3B10). 304 668 octets.
+Adresses ci-dessous = adresse de la table + 0xB0000.
+
+| fichier | taille | contenu |
+|---|---|---|
+| 0x00000 | 0x3552 | fiches joueurs J (25 × 0x222) ; argent du joueur humain = J+10 |
+| 0x03552 | 0x4000 | carte 64 × 64 × 4 (lien i16, type, drapeaux) |
+| 0x07552 | 0x3A980 | 1200 objets de 200 octets (classe +4) |
+| 0x41ED2 .. 0x41EDC | 2 × 6 | 0xD667A, 0xD6666, 0xD6662, 0xD666A, 0xD6660, 0xD6668 |
+| 0x41EDE | 4 | horloge 0xD3AFC |
+| 0x41EE2 | 4 | graine du hasard 0xD3AF4 (sauvée : rejouer exactement est possible) |
+| 0x41EE6, 0x41EE8 | 2, 2 | 0xD6672, 0xD6674 |
+| 0x41EEA | 0x1E | 0xD441E |
+| 0x41F08 | 0x21CA | 0xD443C (25 × 0x15A) |
+| 0x440D2 .. 0x440F3 | petits | 0xD665C, 0xD6676, 0xD6670, 0xD666E, 0xD666C, 0xD6678, 0xD663C, 0xD663E, 0xD77A0 (1), 0xD6658, 0xD665A, 0xD6648, 0xD664E, 0xD664A, 0xD6646, 0xD6650, 0xD6644, 0xD779D (1) |
+| 0x440F4 | 0x39D0 | fiches de parc K (25 × 0x250) ; K+0xAE bonheur moyen |
+| 0x47AC4 .. 0x47AC8 | 1, 2, 1, 2 | 0xD7798, 0xD6624, 0xD778D, 0xD661C |
+| 0x47ACA | 0x1900 | 0xCCED0 (modèles d'attractions, copie vivante) |
+| 0x493CA | 0x786 | 0xD3C62 (boutiques) |
+| 0x49B50 | 0x460 | 0xCCA70 (décor) |
+| 0x49FB0 | 0x2C | 0xD37DC |
+| 0x49FDC | 0xE | 0xD43E8 |
+| 0x49FEA | 0x21C | 0xD35C0 (personnel) |
+| 0x4A206, 0x4A26B | 0x62 × 2 | 0xD3C00 (stocks ; écrit deux fois) |
+| 0x4A268, 0x4A269 | 1, 2 | 0xD7768, 0xD6634 |
+| 0x4A2CD | 0x2BC | 0xB7B38 (pays) |
+| 0x4A589 | 0x8D | 0xD6690 (nom du joueur, du parc…) |
+| 0x4A616, 0x4A617 | 1, 1 | 0xD7763, 0xD7762 |
+| 0x4A618 | 4 | compteur des mises à jour 0xD3AF8 |
+
+Vérifié sur deux sauvegardes de test faites sous DOSBox à 1 441 tops d'écart (horloge et compteur avancent
+du même nombre) : états des visiteurs (+0x0C) = ceux du remake (8 marche, 10 / 12 file, 14 attraction, 28, 34,
+64…), bonheur +0x54 sur un octet. Attention aux largeurs : l'usure +0x2E est sur 16 bits (le mot suivant est
+un autre champ), « transportés » n'est pas à +0x3C en 32 bits. Prochaine étape : importeur complet
+(champ par champ, d'après le code), puis rejouer de la première sauvegarde à l'horloge de la seconde.

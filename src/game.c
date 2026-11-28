@@ -2927,6 +2927,12 @@ static void ui_window(Game *g, int id, int *x, int *y, int w, int h, const char 
     if (g->winx[id] > UI_W - 80) g->winx[id] = UI_W - 80;
     if (g->winy[id] < TOP_H) g->winy[id] = TOP_H;
     if (g->winy[id] > UI_H - UI_TITLE_H) g->winy[id] = UI_H - UI_TITLE_H;
+    if (g->drag_win != id && !g->winshade[id]) {   /* hors glisser : la fenêtre revient entière à l'écran si elle y tient
+                                                      (interface agrandie, fenêtre rétrécie, position d'une autre taille) */
+        if (w <= UI_W) { if (g->winx[id] > UI_W - w) g->winx[id] = UI_W - w; if (g->winx[id] < 0) g->winx[id] = 0; }
+        if (h <= UI_H - TOP_H) { if (g->winy[id] > UI_H - h) g->winy[id] = UI_H - h; }
+        else g->winy[id] = TOP_H;
+    }
     *x = g->winx[id]; *y = g->winy[id];
     u->suppress = 0;
     u->noinput = managed(id) && g->owner_win != id;   /* une autre fenêtre est devant, sous la souris */
@@ -3608,6 +3614,8 @@ static void ui_thoughts_window(Game *g)
     World *w = &g->w; Park *p = &w->park; const Rules *r = &g->rules;
     Ui *u = &g->ui;
     int wd = 900, h = 580, x = (UI_W - wd) / 2, y = TOP_H + 14, close = 0;
+    if (h > UI_H - TOP_H - 4) h = UI_H - TOP_H - 4;
+    if (wd > UI_W - 8) wd = UI_W - 8;
     ui_window(g, 4, &x, &y, wd, h, lang(g, 311), &close);
     /* humeur : trois barres lisibles, avec nombre et pourcentage */
     int tot = p->n_happy + p->n_meh + p->n_unhappy;
@@ -4193,7 +4201,7 @@ static void ui_worldmap_window(Game *g)
     Ui *u = &g->ui;
     ui_block(u, 0, 0, UI_W, UI_H);
     ui_rect(u, 0, 0, UI_W, UI_H, 0, 0x50000000u);
-    double sc = (UI_H - 40 - 60) / 400.0; if (sc > 1.6) sc = 1.6; if (sc < 0.5) sc = 0.5;
+    double sc = (UI_H - TOP_H - 8 - 62) / 400.0; if (sc > 1.6) sc = 1.6; if (sc < 0.5) sc = 0.5;
     if (640 * sc > UI_W - 60) sc = (UI_W - 60) / 640.0;
     int sw = (int)(640 * sc), sh = (int)(400 * sc), wd = sw + 28, h = sh + 62, x = (UI_W - wd) / 2, y = (UI_H - h) / 2, close = 0;
     if (y < 4) y = 4;
@@ -4210,7 +4218,7 @@ static void ui_auction_window(Game *g)
     ui_block(u, 0, 0, UI_W, UI_H);
     ui_rect(u, 0, 0, UI_W, UI_H, 0, 0x50000000u);
     int scene = au_load(g);
-    double sc = (UI_H - 20 - 44 - 190) / 400.0; if (sc > 0.9) sc = 0.9; if (sc < 0.5) sc = 0.5;
+    double sc = (UI_H - TOP_H - 8 - 44 - 14 - 176) / 400.0; if (sc > 0.9) sc = 0.9; if (sc < 0.5) sc = 0.5;
     int sw = scene ? (int)(640 * sc) : 0, sh = scene ? (int)(400 * sc) : 0;
     int wd = sw + 56 > 620 ? sw + 56 : 620, h = 44 + (scene ? sh + 14 : 0) + 176, x = (UI_W - wd) / 2, y = (UI_H - h) / 2, close = 0;
     if (y < 4) y = 4;
@@ -4266,7 +4274,7 @@ static void ui_awards_window(Game *g)
     int close = 0;
     if (aw_load(g)) {                                             /* la scène d'origine (0x7401C) en tête de la fenêtre */
         aw_open(g);
-        double sc = (UI_H - 20 - 44 - 14 - 130 - 86) / 400.0; if (sc > 0.9) sc = 0.9; if (sc < 0.45) sc = 0.45;
+        double sc = (UI_H - TOP_H - 8 - 44 - 14 - 130 - 86) / 400.0; if (sc > 0.9) sc = 0.9; if (sc < 0.45) sc = 0.45;
         int sw = (int)(640 * sc), sh = (int)(400 * sc), wd = sw + 56 > 760 ? sw + 56 : 760, h = 44 + sh + 14 + 130 + 86, x = (UI_W - wd) / 2, y = (UI_H - h) / 2;
         if (y < 4) y = 4;
         ui_window(g, 11, &x, &y, wd, h, title, &close);
@@ -4564,6 +4572,7 @@ static void ui_fin_window(Game *g)
     Sim *s = &g->sim; World *w = &g->w; Park *p = &w->park;
     int gr = g->fin_tab >= 1;
     int wd = gr ? 780 : 460, h = gr ? 500 : 600, x = UI_W - wd - 14, y = TOP_H + 14, close = 0, lw = wd - 36;
+    if (h > UI_H - TOP_H - 4) h = UI_H - TOP_H - 4;            /* interface agrandie : la fenêtre tient en hauteur */
     ui_window(g, 2, &x, &y, wd, h, T("Finances"), &close);
     Ui *u = &g->ui;
     {   /* onglets : comptes / graphiques (/ historique : amélioration) */
@@ -4668,7 +4677,7 @@ static void test_tube(Game *g, int x, int y, int w, int h, int pct, uint32_t liq
 static void ui_research_window(Game *g)
 {
     Park *p = &g->w.park;
-    int wd = 460, h = 432, x = UI_W - wd - 14, y = TOP_H + 14, close = 0, lw = wd - 36;
+    int wd = 540, h = 438, x = UI_W - wd - 14, y = TOP_H + 14, close = 0, lw = wd - 36;
     ui_window(g, 3, &x, &y, wd, h, T("Recherche"), &close);
     Ui *u = &g->ui;
     int ly = y + 56;
@@ -4712,20 +4721,24 @@ static void ui_research_window(Game *g)
         else snprintf(t, sizeof t, "%d", p->res_budget[i]);
         ui_text(u, mid, yy, 14, FONT_BOLD, p->res_done[i] ? COL_GOOD : COL_GOLD, ALIGN_CENTER, "%s", t); yy += 20;
         char nm[64]; nice_name(nm, sizeof nm, lang(g, 760 + i));
-        {   /* nom du domaine, sur deux lignes au besoin (coupé à l'espace le plus proche du milieu) */
-            int fs = 11, n = (int)strlen(nm); char *sp = NULL;
-            for (int c = 0; c < n; c++) if (nm[c] == ' ' && (!sp || abs(c - n / 2) < abs((int)(sp - nm) - n / 2))) sp = nm + c;
-            if (ui_text_width(u, nm, fs, FONT_REGULAR) <= colw - 4 || !sp) {
-                while (fs > 8 && ui_text_width(u, nm, fs, FONT_REGULAR) > colw - 4) fs--;
-                ui_text(u, mid, yy + 6, fs, FONT_REGULAR, COL_TEXT, ALIGN_CENTER, "%s", nm);
-            } else {
-                *sp = 0;
-                while (fs > 8 && (ui_text_width(u, nm, fs, FONT_REGULAR) > colw - 4 || ui_text_width(u, sp + 1, fs, FONT_REGULAR) > colw - 4)) fs--;
-                ui_text(u, mid, yy, fs, FONT_REGULAR, COL_TEXT, ALIGN_CENTER, "%s", nm);
-                ui_text(u, mid, yy + 13, fs, FONT_REGULAR, COL_TEXT, ALIGN_CENTER, "%s", sp + 1);
+        {   /* nom du domaine : mots répartis sur 3 lignes au plus, police réduite jusqu'à ce que chaque ligne tienne */
+            char ln[3][128]; int nl = 0, fs = 11;
+            for (; fs >= 7; fs--) {
+                char tmp[64]; snprintf(tmp, sizeof tmp, "%s", nm); nl = 0; ln[0][0] = 0;
+                int fit = 1;
+                for (char *wd2 = strtok(tmp, " "); wd2; wd2 = strtok(NULL, " ")) {
+                    char cand[128]; snprintf(cand, sizeof cand, "%s%s%s", ln[nl], ln[nl][0] ? " " : "", wd2);
+                    if (!ln[nl][0] || ui_text_width(u, cand, fs, FONT_REGULAR) <= colw - 4) snprintf(ln[nl], sizeof ln[nl], "%s", cand);
+                    else if (nl < 2) { nl++; snprintf(ln[nl], sizeof ln[nl], "%s", wd2); }
+                    else { fit = 0; break; }
+                }
+                for (int q = 0; q <= nl && fit; q++) if (ui_text_width(u, ln[q], fs, FONT_REGULAR) > colw - 4) fit = 0;
+                if (fit) break;
             }
+            int lh2 = fs + 2, y0 = yy + (3 - (nl + 1)) * lh2 / 2 - 2;
+            for (int q = 0; q <= nl; q++) ui_text(u, mid, y0 + q * lh2, fs, FONT_REGULAR, COL_TEXT, ALIGN_CENTER, "%s", ln[q]);
         }
-        yy += 30;
+        yy += 36;
         if (!p->res_done[i]) {                               /* avancée de la recherche */
             ui_rect(u, cx + 8, yy + 2, colw - 16, 6, 3, 0x40000000u);
             if (pct > 0) ui_rect(u, cx + 8, yy + 2, (colw - 16) * pct / 100, 6, 3, LIQ[i]);
@@ -4733,7 +4746,7 @@ static void ui_research_window(Game *g)
             ui_text(u, mid, yy + 11, 11, FONT_REGULAR, COL_MUTED, ALIGN_CENTER, "%s", t);
         }
     }
-    ly += th + 8 + 20 + 30 + 26 + 6;
+    ly += th + 8 + 20 + 36 + 26 + 6;
     ui_text(u, x + 18, ly, 11, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, "%s", T("Glissez dans un tube pour régler son budget ; la barre dessous : l'avancée.")); ly += 20;
     char v[32]; snprintf(v, sizeof v, "%d", p->res_total);
     stat_line(g, x + 18, ly + 4, lw, T("Budget total"), v, COL_TEXT);
@@ -4766,6 +4779,7 @@ static void ui_lists_window(Game *g)
     World *w = &g->w; Ui *u = &g->ui; const Rules *r = &g->rules;
     static ListRow rows[MAX_OBJ]; static int top;
     int wd = 700, h = 560, x = 30, y = TOP_H + 14, close = 0;
+    if (h > UI_H - TOP_H - 4) h = UI_H - TOP_H - 4;
     ui_window(g, 14, &x, &y, wd, h, T("Listes"), &close);
     if (close) { g->window = WIN_NONE; return; }
     static const char *TABS[3] = { "Attractions", "Boutiques", "Personnel" };
@@ -5761,9 +5775,15 @@ static void ui_main_menu(Game *g)
     ui_grad(u, 0, UI_H / 2, UI_W, UI_H - UI_H / 2, 0, 0xA8060A14u, 0xD0060A14u);
     int logo_h, logo = logo_img(u, &logo_h), logo_w = 640;
     int lw = UI_W - 120 < 560 ? UI_W - 120 : 560, lh = lw * logo_h / logo_w;
-    int bw = 340, bh = 54, gap = 18, nb = 4 + (g->has_save != 0);
-    int blockh = lh + 26 + 30 + nb * bh + (nb - 1) * gap;
-    int ly = (UI_H - blockh) / 2 - 10; if (ly < 40) ly = 40;
+    int bw = 340, bh = 54, gap = 18, nb = 4 + (g->has_save != 0) + (movie_exists(g, -3) != 0);
+    /* petite fenêtre ou interface agrandie : on resserre les boutons, puis on réduit le logo, pour que tout tienne */
+    int avail = UI_H - 40 - 34, full;
+    #define MENU_H() (lh + 26 + 30 + nb * bh + (nb - 1) * gap + 30)
+    while ((full = MENU_H()) > avail && (bh > 42 || gap > 10)) { if (gap > 10) gap--; else bh--; }
+    if ((full = MENU_H()) > avail) { int lh2 = lh - (full - avail); if (lh2 < lh * 55 / 100) lh2 = lh * 55 / 100; lw = lw * lh2 / lh; lh = lh2; }
+    int blockh = MENU_H() - 30;
+    #undef MENU_H
+    int ly = (UI_H - 34 - blockh) / 2 - 10; if (ly < 20) ly = 20;
     int lx = (UI_W - lw) / 2;
     if (logo >= 0) ui_image(u, logo, lx, ly, lw, lh);        /* l'ombre portée est dans l'image */
     else {
@@ -5771,10 +5791,10 @@ static void ui_main_menu(Game *g)
         ui_text(u, UI_W / 2 + 3, ly + 4 + (lh - tsz) / 2, tsz, FONT_BOLD, 0x90000000u, ALIGN_CENTER, "OpenTP");
         ui_text(u, UI_W / 2, ly + (lh - tsz) / 2, tsz, FONT_BOLD, 0xFFFFD34Du, ALIGN_CENTER, "OpenTP");
     }
-    int ty = ly + lh + 26;
+    int ty = ly + lh + (bh < 54 ? 14 : 26);
     int bx = (UI_W - bw) / 2, by = ty + 30;
     {   /* panneau des écrans de 1994 : sable granuleux, biseau orangé, coins ronds */
-        int nbt = 4 + (g->has_save != 0) + (movie_exists(g, -3) != 0);
+        int nbt = nb;
         int px0 = bx - 28, py0 = by - 24, pw0 = bw + 56, ph0 = nbt * (bh + gap) - gap + 48 + 6;
         ui_rect(u, px0 + 6, py0 + 8, pw0, ph0, 16, 0x80000000u);
         ui_rect(u, px0, py0, pw0, ph0, 16, 0xFF000000u);

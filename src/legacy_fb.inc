@@ -2424,7 +2424,7 @@ static char MB_slot[10][64]; static int MB_slot_ok[10];
 static int save_read(const char *path, World *out);
 static void settings_save(const Game *g);
 static int mb16(Game *g, int a) { return (int16_t)(g->rules.tab[a - 0xB0000] | g->rules.tab[a - 0xB0000 + 1] << 8); }
-static int mb32(Game *g, int a) { const uint8_t *p = &g->rules.tab[a - 0xB0000]; return p[0] | p[1] << 8 | p[2] << 16 | p[3] << 24; }
+static int mb32(Game *g, int a) { const uint8_t *p = &g->rules.tab[a - 0xB0000]; return (int32_t)((uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24); }
 static void mb_load(Game *g)
 {
     if (MB_ok) return;

@@ -61,6 +61,9 @@ enum { T_QUEUE = 121, T_DOORTILE = 134, T_BUSSTOP = 136, T_SHOP = 158, T_RUBBLE 
 #define MASK_ARTIST 0x39C5
 #define MASK_MECH 0x39C1
 
+/* produit 32 bits avec débordement modulo 2^32, comme imul sur x86 (pas de comportement indéfini en C) */
+#define IMUL32(a, b) ((int32_t)((uint32_t)(int32_t)(a) * (uint32_t)(int32_t)(b)))
+
 typedef struct {
     uint8_t type, flags, decor, dmodel; /* type de case = n° de tuile MBLK ; decor = arbre (sprite MBLK) ; dmodel = petit décor posé (modèle + 1) */
     int16_t occ;                       /* premier objet mobile présent sur la case */

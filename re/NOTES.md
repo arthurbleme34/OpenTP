@@ -2893,3 +2893,11 @@ Calculé maintenant chaque mois dans econ_month. Non-régression identique.
 - Nouvelle partie : deux cartes, OpenThemePark (formulaire du remake) ou Legacy (formulaire lg_form et carte du monde
   de 1994). Le choix règle l'interface (reglages.cfg), modifiable à tout moment : Options > Affichage, ou F9.
 - Le surnom (J+…, np_nick → Park.nick) n'est lu nulle part dans le remake : il est seulement enregistré.
+
+## Inflation des coûts : débordement 32 bits (audit)
+
+Chaque mois, `cost += inflation × cost / 10000` pour les attractions et les boutiques (rivals.c, branche
+B_(J,0) == 1). Après une vingtaine d'années de jeu, le produit dépasse 2^31 : dans l'original (imul 32 bits)
+il repart en négatif. Le remake reproduit ce débordement modulo 2^32 (macro IMUL32, sim.h) au lieu de
+laisser un comportement indéfini en C : le résultat est identique à l'original, la référence de
+non-régression ne change pas. Bug d'origine non corrigé (à décider : plafonner le coût changerait la partie).

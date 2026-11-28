@@ -1116,11 +1116,11 @@ static void queue_clock_fb(Game *g)
         const Obj *r = &w->o[i];
         if (r->cls != CL_RIDE || r->door <= 0 || r->open != 1 || r->waiting <= 0) continue;
         const Obj *d = &w->o[r->door];
-        int seats = w->r_seats[r->model] > 0 ? w->r_seats[r->model] : 1, per = g->rules.days[0] ? g->rules.days[0] : 32;
-        (void)per;
+        int seats = w->r_seats[r->model] > 0 ? w->r_seats[r->model] : 1;
         long ticks = (long)((r->waiting + seats - 1) / seats) * (w->r_dur[r->model] + 40), sec = ticks / 30;   /* 30 tops par seconde en vitesse normale */
         char lb[16];
         if (sec > 5999) sec = 5999;
+        if (sec < 0) sec = 0;
         snprintf(lb, sizeof lb, "%ld:%02ld", sec / 60, sec % 60);
         int ox, oy; tile_origin(g, d->x >> 8, d->y >> 8, &ox, &oy);
         int bw = 7 + 3 + (int)strlen(lb) * 4 + 3, bh = 11, bx = ox + 19 - bw / 2, by = oy - 19;
@@ -3244,7 +3244,9 @@ static int og_ride_deck(Game *g, int sel, int x, int y, int w, const char **tip,
                      if (L) { if (o->ride_time < W->r_dur[m]) o->ride_time += (int16_t)st; } else if (o->ride_time > st) o->ride_time -= (int16_t)st; } break;
         case 16: { int mx = W->r_seats[m], st = mx < 10 ? 1 : mx / 10;
                    if (L) { if (o->seats < mx) o->seats += (int16_t)st; if (o->seats > mx) o->seats = (int16_t)mx; }
-                   else if (o->seats > st) o->seats -= (int16_t)st; else o->seats = 1; break; }
+                   else if (o->seats > st) o->seats -= (int16_t)st;
+                   else o->seats = 1;
+                   break; }
         case 19: if (L && !ride_call_mechanic(s, sel)) toast(g, T("Aucun mécanicien libre")); break;
         case 20: if (L) {
                      if (mode == 6) {
@@ -5606,12 +5608,6 @@ static void ui_world_screen(Game *g)
 }
 
 /* Rectangle « pixel art » : coins en escalier de deux marches de p points */
-static void px_box(Ui *u, int x, int y, int w, int h, int p, uint32_t c)
-{
-    ui_rect(u, x + 2 * p, y, w - 4 * p, h, 0, c);
-    ui_rect(u, x + p, y + p, w - 2 * p, h - 2 * p, 0, c);
-    ui_rect(u, x, y + 2 * p, w, h - 4 * p, 0, c);
-}
 
 /* Bouton coloré de l'écran d'accueil (indépendant du thème), façon pixel art */
 /* Bouton du menu d'accueil, à la manière des boutons de 1994 (HPANEL-0) : contour noir arrondi, bleu ciel au grain
@@ -6744,7 +6740,12 @@ static void ui_slots_window(Game *g)                         /* sauver (1) ou ch
 {
     ui_layer(&g->ui);
     Ui *u = &g->ui;
-    if (g->frame_count - slots_frame > 30 || (long)g->frame_count < slots_frame) { slots_scan(g); slots_frame = (long)g->frame_count; }
+    {   /* emplacements lus une fois à l'ouverture (10 fichiers), plus toutes les 30 images ; fenêtre absente à
+           l'image précédente (fermée par n'importe quel moyen) = nouvelle ouverture */
+        static long drawn = -1000;
+        if (slots_frame < 0 || (long)g->frame_count - drawn > 1) { slots_scan(g); slots_frame = (long)g->frame_count; }
+        drawn = (long)g->frame_count;
+    }
     ui_block(u, 0, 0, UI_W, UI_H);
     int save = g->slots_mode == 1, rh = UI_H < 720 ? 48 : 54, w = 620, h = 96 + NSLOT * rh + 20, x = (UI_W - w) / 2, y = (UI_H - h) / 2, close = 0;
     ui_window(g, 17, &x, &y, w, h, save ? T("Sauvegarder la partie") : T("Charger une partie"), &close);

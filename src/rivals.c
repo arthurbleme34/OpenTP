@@ -1190,9 +1190,11 @@ void rivals_inflation(Sim *s)
                 W->c_tax[c] = (int16_t)((int32_t)infl * (uint16_t)W->c_tax[c] / 10000 + W->c_tax[c]);
             }
         }
+        /* IMUL32 : produit 32 bits qui déborde comme l'imul d'origine (après une vingtaine d'années d'inflation,
+           coût × taux dépasse 2^31 : l'original repart en négatif ; reproduit sans comportement indéfini en C) */
         if (B_(J, 0) == 1) {
-            for (int m = 0; m < s->r->nride && m < MAX_RIDE_MODELS; m++) { W->r_cost[m] += (int32_t)infl * W->r_cost[m] / 10000; W->r_cost[m] -= W->r_cost[m] % 250; }
-            for (int m = 0; m < s->r->nshop && m < MAX_SHOP_MODELS; m++) { W->s_cost[m] += (int32_t)infl * W->s_cost[m] / 10000; W->s_cost[m] -= W->s_cost[m] % 250; }
+            for (int m = 0; m < s->r->nride && m < MAX_RIDE_MODELS; m++) { W->r_cost[m] += IMUL32(infl, W->r_cost[m]) / 10000; W->r_cost[m] -= W->r_cost[m] % 250; }
+            for (int m = 0; m < s->r->nshop && m < MAX_SHOP_MODELS; m++) { W->s_cost[m] += IMUL32(infl, W->s_cost[m]) / 10000; W->s_cost[m] -= W->s_cost[m] % 250; }
             uint32_t b = (uint16_t)W->peep_base, nb = b + b * (uint32_t)(infl >> 4) / 10000;
             if (nb < 200) nb = 0;
             if (nb > 10000) nb = 10000;

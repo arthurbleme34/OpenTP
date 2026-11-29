@@ -3083,4 +3083,7 @@ sortie du contournement** (pour tous les objets mobiles ; un mécanicien qui con
 l'autre côté) ; **+0x4D = n° de case** : retour après une grève, case de retour du garde, case visée par l'artiste.
 FN G1 → GY : 24 employés sur 29 identiques ; les écarts restants sont des nettoyeurs à un carrefour sans case sale
 (choix au hasard, 0x62FEA) et des artistes dont le public diffère. Ventes du parc de démo revenues dans la plage.
+Spectacles (0x30803) : +0x59 = n° du spectacle, **+0x36 = rang dans la suite 0xB8C60** (pas une minuterie), +0x89 = image
+du numéro, +0x87 = image du décor, +0x92 compteur d'images. Importés : les quatre spectacles du parc de démo font les
+mêmes tours et les mêmes entrées que le jeu sur les deux intervalles.
 

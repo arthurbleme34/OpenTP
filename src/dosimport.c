@@ -239,7 +239,11 @@ static void import_building(Sim *s, const DosSave *ds, int i, FILE *log)
             o->bdir = (int16_t)(u8(q, 0x12) + 1); o->follower = (int16_t)u16(q, 0x45);   /* +0x12 = 0..3, le remake garde côté + 1 */
             o->lp_list = (int16_t)u16(q, 0xC0); o->lp_next = (int16_t)u16(q, 0xC2); o->lp_frame = (int16_t)u8(q, 0xC4);
         }
-        if (m->mode == 30 && log) fprintf(log, "    attraction %d : spectacle (numéro en cours R+0x87 / +0x89 approché)\n", i);
+        if (m->mode == 30) {   /* spectacle (0x30803) : +0x59 n° du spectacle, +0x36 rang dans la suite 0xB8C60, +0x89 image du numéro,
+                                  +0x87 image du décor ; +0x36 n'est pas une minuterie ici */
+            o->saved_anim = (int16_t)u8(q, 0x59); o->show_idx = (int16_t)s16(q, 0x36); o->timer = 0;
+            o->show_frame = (int16_t)u16(q, 0x89); o->stage_frame = (int16_t)u16(q, 0x87);
+        }
         break;
     }
     case 6: {                                  /* entrée d'attraction : +0x16 attraction, +0x4D réservation du mécanicien */

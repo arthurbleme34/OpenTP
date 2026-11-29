@@ -186,6 +186,10 @@ static void common(Obj *o, const uint8_t *q)
     o->state = (uint8_t)u8(q, 0x0C); o->saved = (uint8_t)u8(q, 0x0D);
     o->dir = (int16_t)u8(q, 0x12); o->speed = (int16_t)u8(q, 0x13); o->steps = (int16_t)s16(q, 0x14);
     o->tile = -1; o->tnext = 0;
+    /* recherche de chemin 0x349EB : +5 & 0x10 / 0x20 = on longe un obstacle (main gauche / droite), +0x71 = n° de la
+       case où le contournement s'arrête */
+    o->detour = (int16_t)((q[5] >> 4) & 3);
+    if (o->detour) { int t = u16(q, 0x71); o->dx = (int16_t)(t % 64); o->dy = (int16_t)(t / 64); }
 }
 
 static void import_building(Sim *s, const DosSave *ds, int i, FILE *log)
@@ -306,6 +310,13 @@ static void import_staff(Sim *s, const DosSave *ds, int i, FILE *log)
     o->gx = (int16_t)u8(q, 0x56); o->gy = (int16_t)u8(q, 0x57); o->bdir = (int16_t)u8(q, 0x58);
     o->saved_anim = (int16_t)anim_by_first(s, u16(q, 0x5F));
     o->post_x = (int16_t)(o->x >> 8); o->post_y = (int16_t)(o->y >> 8);
+    {   /* +0x4D = n° de case : retour après une grève (negot.c), case de retour du garde, case visée par l'artiste */
+        int t4 = u16(q, 0x4D), sc = o->type < s->r->nstaff ? s->r->staff[o->type].cat : 0;
+        if (t4) {
+            o->post_x = (int16_t)(t4 % 64); o->post_y = (int16_t)(t4 / 64);
+            if (sc == SC_ARTIST || sc == SC_GUARD) { o->bx = o->post_x; o->by = o->post_y; }
+        }
+    }
     for (int k = 0; k < 8; k++) o->route[k] = (int16_t)s16(q, 0x9C + 2 * k);
     o->rt_i = (int16_t)u8(q, 0xAC); o->rt_j = (int16_t)u8(q, 0xAD); o->rt_x = (int16_t)u8(q, 0xAE); o->rt_y = (int16_t)u8(q, 0xAF);
     o->rt_shown = (int16_t)u8(q, 0xB0); o->rt_pick = (q[5] & 4) != 0;
@@ -351,7 +362,7 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->bubble_frame = (int16_t)(o->bubble > 0 ? anim_first(s->anim, o->bubble) : 0);
     o->resume = (int16_t)u8(q, 0xBC); o->kdir = (int16_t)u8(q, 0xC5); o->nausea = (int16_t)u8(q, 0xC6); o->drop = (int16_t)u8(q, 0xC7);
     o->cash = (q[5] & 1) != 0; o->nobub = (q[5] & 2) != 0; o->fount = (q[5] & 8) != 0;
-    o->detour = (int16_t)((q[5] >> 4) & 3); o->seen = (q[5] & 0x40) != 0; o->umbrella = (q[5] & 0x80) != 0;
+    o->seen = (q[5] & 0x40) != 0; o->umbrella = (q[5] & 0x80) != 0;
     o->last_bubble = 18;
     if (o->state == P_GATE || o->state == P_EXIT || o->resume == P_GATE || o->resume == P_EXIT) o->sub = (uint8_t)s32(q, 0x20);   /* aussi en pause (+0xBC = état repris) */
     if (o->state >= P_FLY && o->state <= P_FLY3) {   /* vol d'un éjecté (0x65A20) */

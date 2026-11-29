@@ -3076,3 +3076,11 @@ Après corrections : 20 parcs, 1 octet différent dans J (J10+0x35, compteur de 
 (prix d'entrée K+0x1D de trois parcs dont le calcul tire au hasard % (J+0x1F + 1) : écart de hasard). La simulation
 du parc de démonstration (regress) n'en dépend pas.
 
+### Personnel — 29 novembre 2026
+otp_dos compare aussi chaque employé (état, case) à la seconde sauvegarde. Correspondances ajoutées à l'import :
+recherche de chemin (0x349EB) **+5 & 0x10 / 0x20 = contournement main gauche / droite**, **+0x71 = n° de la case de
+sortie du contournement** (pour tous les objets mobiles ; un mécanicien qui contournait un obstacle repartait de
+l'autre côté) ; **+0x4D = n° de case** : retour après une grève, case de retour du garde, case visée par l'artiste.
+FN G1 → GY : 24 employés sur 29 identiques ; les écarts restants sont des nettoyeurs à un carrefour sans case sale
+(choix au hasard, 0x62FEA) et des artistes dont le public diffère. Ventes du parc de démo revenues dans la plage.
+

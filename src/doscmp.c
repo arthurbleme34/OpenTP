@@ -89,6 +89,17 @@ int main(int argc, char **argv)
         if (dd || dr) printf("    catégorie %2d : %9ld %9ld%s\n", c, dd, dr, dd != dr ? "   ≠" : "");
     }
     printf("  (comparable seulement si le livre n'a pas été remis à zéro ni décalé entre les deux)\n");
+    {   /* employés : même état et même case qu'en G1 (graine sauvée) */
+        int n = 0, same = 0;
+        for (int i = 1; i < DS_NOBJ; i++) {
+            const uint8_t *q = b.d + DS_OBJ + i * DS_OBJSZ; const Obj *o = &g.w.o[i];
+            if (q[4] != 8 || a.d[DS_OBJ + i * DS_OBJSZ + 4] != 8) continue;
+            n++;
+            if (o->cls == CL_STAFF && o->state == q[0x0C] && (o->x >> 8) == q[7] && (o->y >> 8) == q[9]) same++;
+            else printf("    employé %d (type %d) : G1 état %d (%d,%d), remake état %d (%d,%d)\n", i, q[0x59], q[0x0C], q[7], q[9], o->state, o->x >> 8, o->y >> 8);
+        }
+        if (n) printf("  employés : %d sur %d au même état et sur la même case (graine sauvée)\n", same, n);
+    }
     {   /* concurrents : fiches J et K du remake (graine sauvée) contre celles de G1, octet par octet */
         int nr = 0, nj = 0, nk = 0;
         for (int p = 1; p < NPLAYERS; p++) {

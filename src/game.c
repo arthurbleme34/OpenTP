@@ -5801,7 +5801,7 @@ static void new_game_cards(Game *g)
         g->form_init = 1; g->new_mode = 2; g->new_diff = 1; g->new_vis = 0; g->new_rivals = 0; g->new_force = 0; g->new_played = 0;
     }
     g->screen = SCREEN_SETUP; g->ui.focus = 1;
-    if (g->legacy) { g->ui.typed[0] = 0; g->ui.backspace = 0; FR_t = 1; FR_state = 1; g->boot_t = 1; music_floppy(g->music, 3300); }   /* formulaire d'origine (lg_form), précédé de l'écran DOS */
+    if (g->legacy) { g->ui.typed[0] = 0; g->ui.backspace = 0; FR_t = 1; FR_state = 1; g->boot_t = 1; music_floppy(g->music, 4600); }   /* formulaire d'origine (lg_form), précédé de l'écran DOS */
 }
 
 static void ui_main_menu(Game *g)
@@ -6201,6 +6201,27 @@ void game_frame(Game *g)
     int opt_pressed = u->pressed;                         /* Options ouvertes : seul leur contenu reçoit le clic */
     if (g->opt_open) { u->pressed = 0; u->rpressed = 0; u->wheel = 0; }
     if (g->boot_t) {                                      /* remake : invite DOS et lecteur de disquette avant le formulaire */
+        static char B1[96], B2[96]; static int bload = 0;
+        if (!bload) {   /* bannière du DOS-extender lue dans le DOS4GW.EXE du joueur (rien n'est recopié dans le projet) :
+                           nom, ligne de copyright et version, trois chaînes à la suite séparées par des zéros */
+            bload = 1;
+            char p[1100]; snprintf(p, sizeof p, "%s/../DOS4GW.EXE", g->datadir ? g->datadir : ".");
+            FILE *fe = fopen(p, "rb");
+            if (fe) {
+                static unsigned char d[400000]; size_t n = fread(d, 1, sizeof d, fe); fclose(fe);
+                for (size_t i = 0; i + 8 < n; i++) if (!memcmp(d + i, "DOS/4GW ", 8)) {
+                    const char *s1 = (const char *)d + i; size_t j = i + strlen(s1) + 1;
+                    const char *s2 = j < n ? (const char *)d + j : ""; j += strlen(s2) + 1;
+                    while (j < n && !d[j]) j++;
+                    j += strlen((const char *)d + j) + 1; while (j < n && !d[j]) j++;   /* date de compilation, puis version */
+                    const char *s3 = j < n ? (const char *)d + j : "";
+                    if (strlen(s1) < 60 && strlen(s2) < 90 && strlen(s3) < 10) {
+                        snprintf(B1, sizeof B1, s3[0] ? "%s  Version %s" : "%s", s1, s3); snprintf(B2, sizeof B2, "%s", s2);
+                    }
+                    break;
+                }
+            }
+        }
         int f = g->boot_t++;
         ui_rect(u, 0, 0, UI_W, UI_H, 0, 0xFF000000u);
         static const char *L[] = { "C:\\>CD THEME", "C:\\THEME>THEME" };
@@ -6212,9 +6233,13 @@ void game_frame(Game *g)
             char b[40]; snprintf(b, sizeof b, "%.*s%s", vis, s, (f / 8) % 2 == 0 && k == shown ? "_" : "");
             ui_text(u, x0, y0 + k * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "%s", b);
         }
-        if (shown == 2 && (f / 8) % 2 == 0) ui_text(u, x0, y0 + 2 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "_");
+        if (shown == 2 && f >= 66 && B1[0]) {             /* le DOS-extender se présente, puis le jeu charge */
+            ui_text(u, x0, y0 + 2 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "%s", B1);
+            ui_text(u, x0, y0 + 3 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "%s", B2);
+            if ((f / 8) % 2 == 0) ui_text(u, x0, y0 + 4 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "_");
+        } else if (shown == 2 && (f / 8) % 2 == 0) ui_text(u, x0, y0 + 2 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "_");
         ui_block(u, 0, 0, UI_W, UI_H);
-        if (u->pressed || f > 100) { u->pressed = 0; g->boot_t = 0; music_floppy(g->music, 0); }
+        if (u->pressed || f > 140) { u->pressed = 0; g->boot_t = 0; music_floppy(g->music, 0); }
         music_update(g->music, 1000 / 30);
         return;
     }

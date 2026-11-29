@@ -6277,11 +6277,17 @@ void game_frame(Game *g)
     }
 
     if (g->legacy && g->screen != SCREEN_GAME && g->screen != SCREEN_MENU && !g->slots_mode && lgf_load(g)) {   /* Legacy : formulaire et carte d'origine (le menu d'accueil est toujours le moderne) */
+        if (!g->lgf_quiet) {                              /* formulaire Legacy : plus rien du parc de fond, comme en OpenTP */
+            g->lgf_quiet = 1; g->sim.sfx_n = 0;
+            if (g->music) { music_sfx_stop_all(g->music); music_stop(g->music); }
+            g->music_state = 0; g->atmos_vol = 0;
+        }
         if (g->opt_open) u->pressed = u->rpressed = 0;
         lg_front(g);
         if (g->opt_open) { u->pressed = opt_pressed; ui_options_window(g); }
         menu_clicks(g);
     } else if (g->screen == SCREEN_SETUP || g->screen == SCREEN_WORLD) {
+        g->lgf_quiet = 0;
         if (ui_theme == THEME_PIXEL) {                   /* thème Pixel : le parc de démonstration reste en fond, voilé */
             double t = (double)g->frame_count / 30.0;
             g->w.camx = (int16_t)(32 * 24 + 40 * 8 - WORLD_W / 2 - 110 + 300 * sin(t / 23.0));
@@ -6295,6 +6301,7 @@ void game_frame(Game *g)
         if (g->screen == SCREEN_SETUP) ui_setup_screen(g); else ui_world_screen(g);
         menu_clicks(g);
     } else if (g->screen == SCREEN_MENU) {
+        g->lgf_quiet = 0;
         if (!u->focus && u->typed[0]) {                     /* œuf de Pâques : « demo » tapé au clavier */
             size_t n = strlen(g->egg), m = strlen(u->typed);
             for (size_t k = 0; k < m; k++) {

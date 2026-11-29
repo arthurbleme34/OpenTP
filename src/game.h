@@ -120,6 +120,7 @@ typedef struct {
     int wm_on;
     int tiny;
     int mouse_out;
+    int lgf_quiet;                                 /* formulaire Legacy : sons du parc de fond déjà coupés */
     int boot_t;                                    /* écran DOS au lancement d'une partie Legacy (images restantes) */
     int open_saves;                                /* demande d'ouvrir le dossier des sauvegardes (Finder / Explorateur) */
     char egg[8];                                   /* œuf de Pâques du menu : dernières lettres tapées */

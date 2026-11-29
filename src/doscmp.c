@@ -89,6 +89,19 @@ int main(int argc, char **argv)
         if (dd || dr) printf("    catégorie %2d : %9ld %9ld%s\n", c, dd, dr, dd != dr ? "   ≠" : "");
     }
     printf("  (comparable seulement si le livre n'a pas été remis à zéro ni décalé entre les deux)\n");
+    {   /* concurrents : fiches J et K du remake (graine sauvée) contre celles de G1, octet par octet */
+        int nr = 0, nj = 0, nk = 0;
+        for (int p = 1; p < NPLAYERS; p++) {
+            const uint8_t *J1 = b.d + DS_J + p * DS_JSZ, *Jr = g.w.riv.J[p];
+            if (!J1[0]) continue;
+            int kp = J1[2] | J1[3] << 8; if (kp >= NPLAYERS) continue;
+            const uint8_t *K1 = b.d + DS_K + kp * DS_KSZ, *Kr = g.w.riv.K[kp];
+            nr++;
+            for (int k = 0; k < DS_JSZ; k++) if (J1[k] != Jr[k]) { if (nj++ < 12) printf("    J%d+0x%X : G1 %02x remake %02x\n", p, k, J1[k], Jr[k]); }
+            for (int k = 0; k < DS_KSZ; k++) if (K1[k] != Kr[k]) { if (nk++ < 12) printf("    K%d+0x%X : G1 %02x remake %02x\n", kp, k, K1[k], Kr[k]); }
+        }
+        if (nr) printf("  concurrents : %d parcs, %d octets différents dans les fiches J, %d dans les fiches K (graine sauvée)\n", nr, nj, nk);
+    }
     printf("\n  stocks :");
     for (int k = 0; k < NSTOCK; k++) printf("  %d→%d/%d", s0.stock[k], s1.stock[k], rr[0].stock[k]);
     printf("\n");

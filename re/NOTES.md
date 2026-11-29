@@ -3065,3 +3065,14 @@ l'écart sur le nombre de tirages (parc de démo : −115 sur 20 261) vient de l
 indépendant de l'affichage (choix voulu, à garder) ; le dessin du labyrinthe ne touche pas la simulation.
 Aussi hors simulation dans l'original, mais sur le même hasard : 0x36BFC / 0x398DF (écran des pensées, 3 et 4 tirages).
 
+### Concurrents (parc de démo, 20 parcs IA) — 29 novembre 2026
+otp_dos compare maintenant les fiches J et K des concurrents octet par octet (graine sauvée). Sur FN G0 → G1, avant
+corrections : argent, prêts, présents et cours identiques pour les 20 parcs, mais deux erreurs de signe :
+12. **0x6EE22, prix des boutiques** (K+0xF2 / +0xFE / +0xE8) : le coefficient 0xBDE7C[…] est un octet NON signé ; le
+   remake le lisait signé → prix négatifs (199 → −20) dès le premier mois de chaque parc.
+13. **0x7085C, K+0xB6 (argent moyen des visiteurs) et K+0xBA** : non signés (comparaison, décalages >> 3 / >> 4,
+   divisions par le nombre de visiteurs) ; le remake divisait en signé (−41 au lieu de 0x00FFFFD6 sur le relevé).
+Après corrections : 20 parcs, 1 octet différent dans J (J10+0x35, compteur de prudence, +10 d'écart) et 3 dans K
+(prix d'entrée K+0x1D de trois parcs dont le calcul tire au hasard % (J+0x1F + 1) : écart de hasard). La simulation
+du parc de démonstration (regress) n'en dépend pas.
+

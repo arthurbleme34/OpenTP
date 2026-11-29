@@ -40,7 +40,9 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
 {
     int32_t l28 = 0, l2c = 0, l70 = 0, l68 = 0, l5c = 0, l34 = 0;
     if (!B_(K, 0x18)) return;
-    if (3000 < I_(K, 0xBA)) l34 = (S_(K, 0x1F) * (I_(K, 0xBA) - 3000)) >> 11;
+    /* K+0xB6 (argent moyen des visiteurs) et K+0xBA sont NON signés dans 0x7085C : comparaisons, décalages et divisions
+       non signés (un argent moyen qui passe sous 0 devient très grand, relevé DOS du parc de démo) */
+    if (3000 < (uint32_t)I_(K, 0xBA)) l34 = (int16_t)((uint32_t)(S_(K, 0x1F) * (I_(K, 0xBA) - 3000)) >> 11);
     if (4000 < I_(K, 0xBE)) l34 += S_(K, 0x1F) * (I_(K, 0xBE) - 4000) / 0x2000;
     {
         int n = B_(K, 0x82), q = (n * 3000) >> 3;
@@ -74,8 +76,8 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
         I_(K, 0xAE) = (I_(K, 0xAE) * stay + s5 * 50) / u9;
         S_(K, 0xB2) = (int16_t)(S_(K, 0xB2) * stay / u9);
         S_(K, 0xB4) = (int16_t)(stay * S_(K, 0xB4) / u9);
-        I_(K, 0xB6) = ((2000 - S_(K, 0x1D)) * s5 + I_(K, 0xB6) * stay) / u9;
-        I_(K, 0xBA) = stay * I_(K, 0xBA) / u9;
+        I_(K, 0xB6) = (int32_t)((uint32_t)((2000 - U_(K, 0x1D)) * s5 + I_(K, 0xB6) * stay) / (uint32_t)u9);
+        I_(K, 0xBA) = (int32_t)((uint32_t)(stay * I_(K, 0xBA)) / (uint32_t)u9);
         I_(K, 0xBE) = stay * I_(K, 0xBE) / u9;
     }
     S_(K, 0x1F) += (int16_t)s5;
@@ -108,7 +110,7 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
                 l3c += 4 - (nb ? B_(K, 0x82) / nb : 0);
             }
             /* la formule d'origine lit les prix de la nourriture (0xF2 / 0xF4) dans les deux passes */
-            int32_t w = ((I_(K, 0xB6) >> 4) + I_(K, 0xAE) / 4 + (S_(K, 0xEE) + S_(K, 0xF0)) * 0x80 + nb * 0x40
+            int32_t w = ((int32_t)((uint32_t)I_(K, 0xB6) >> 4) + I_(K, 0xAE) / 4 + (S_(K, 0xEE) + S_(K, 0xF0)) * 0x80 + nb * 0x40
                          + (S_(K, 0xB2) + S_(K, 0xB4)) * -0x40) - S_(K, 0xF2) / 2 - (dv(S_(K, 0xF2) * 100, S_(K, 0xF4)) - 0x7D);
             int32_t L = (int16_t)(acc * w / 1024);
             if (cap * S_(K, lim) < L) L = (int16_t)(S_(K, lim) * cap);
@@ -118,7 +120,7 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
             S_(K, lim) = cap ? (int16_t)((cap * S_(K, lim) - L) / cap) : 0;
             S_(K, 0xB2) = (int16_t)(((N - L) * S_(K, 0xB2) + (S_(K, 0xB2) + S_(K, pa) * 4) * L) / N);
             S_(K, 0xB4) = (int16_t)(((N - L) * S_(K, 0xB4) + (S_(K, pb) * 4 + S_(K, 0xB4)) * L) / N);
-            I_(K, 0xB6) = (L * (I_(K, 0xB6) - S_(K, pr)) + (N - L) * I_(K, 0xB6)) / N;
+            I_(K, 0xB6) = (int32_t)((uint32_t)(L * (I_(K, 0xB6) - U_(K, pr)) + (N - L) * I_(K, 0xB6)) / (uint32_t)N);
             I_(J, 10) += L * (S_(K, pr) - S_(K, pc));
             I_(K, 0x2B) += (S_(K, pr) - S_(K, pc)) * L;
             int32_t q = dv(S_(K, pr) * 100, S_(K, pc)) - 0x7D;
@@ -148,16 +150,16 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
         }
         if (s5 && B_(K, 0xE7)) {                               /* boutiques de souvenirs (ballons…) */
             int32_t l30 = s5 * B_(K, 0xE7);
-            l30 = l30 * ((I_(K, 0xB6) >> 3) + I_(K, 0xAE) + dv(S_(K, 0xE8) * 100, S_(K, 0xEA)) * 4 - 500) / 512;
+            l30 = l30 * ((int32_t)((uint32_t)I_(K, 0xB6) >> 3) + I_(K, 0xAE) + dv(S_(K, 0xE8) * 100, S_(K, 0xEA)) * 4 - 500) / 512;
             if (B_(K, 0xE7) * s5 < l30) l30 = s5 * B_(K, 0xE7);
             else if (l30 < 0) l30 = 0;
-            I_(K, 0xB6) = (I_(K, 0xB6) * (N - l30) + (I_(K, 0xB6) - S_(K, 0xE8)) * l30) / N;
+            I_(K, 0xB6) = (int32_t)((uint32_t)(I_(K, 0xB6) * (N - l30) + (I_(K, 0xB6) - U_(K, 0xE8)) * l30) / (uint32_t)N);
             I_(J, 10) += (S_(K, 0xE8) - S_(K, 0xEA)) * l30;
             I_(K, 0x2B) += (S_(K, 0xE8) - S_(K, 0xEA)) * l30;
         }
         if (s5 && B_(K, 0x104)) {                              /* stands de jeux (gains, 0x10B % de chance) */
             int32_t l18 = s5 * B_(K, 0x104);
-            l18 = l18 * (I_(K, 0xAE) / 8 + (I_(K, 0xB6) >> 4) + S_(K, 0x10E) * -2 + B_(K, 0x10B) * 0x20 - 0x140
+            l18 = l18 * (I_(K, 0xAE) / 8 + (int32_t)((uint32_t)I_(K, 0xB6) >> 4) + S_(K, 0x10E) * -2 + B_(K, 0x10B) * 0x20 - 0x140
                          + (S_(K, 0x10C) >> 2) + S_(K, 0x109) * 8) / 512;
             if (s5 * B_(K, 0x104) < l18) l18 = s5 * B_(K, 0x104);
             else if (l18 < 0) l18 = 0;
@@ -165,7 +167,7 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
             for (int k = 0; k < l18; k++) if (rnd(s, 0x80) < (b2 << 7) / 100) win++;
             I_(K, 0xAA) = I_(K, 0xAE) * (N - win) + win * ((S_(K, 0x10C) >> 2) + I_(K, 0xAE));
             I_(K, 0xAE) = I_(K, 0xAA) / N;
-            I_(K, 0xB6) = ((S_(K, 0x10C) + I_(K, 0xB6)) * win + I_(K, 0xB6) * (win + (N - l18)) + (I_(K, 0xB6) - S_(K, 0x10E)) * l18) / N;
+            I_(K, 0xB6) = (int32_t)((uint32_t)((U_(K, 0x10C) + I_(K, 0xB6)) * win + I_(K, 0xB6) * (win + (N - l18)) + (I_(K, 0xB6) - U_(K, 0x10E)) * l18) / (uint32_t)N);
             int32_t paid = win * S_(K, 0x10C);
             I_(K, 0x3F) += paid;
             I_(J, 10) += S_(K, 0x10E) * l18 - paid;
@@ -263,7 +265,7 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
         int32_t N = S_(K, 0x1F);
         I_(K, 0xBA) = l5c * (1000 - S_(K, 0x95)) + (N - l5c) * (I_(K, 0xBA) + 1000);
         I_(K, 0xBE) = l5c * I_(K, 0xBE) + (N - l5c) * (I_(K, 0xBE) + 1000);
-        I_(K, 0xBA) /= N; I_(K, 0xBE) /= N;
+        I_(K, 0xBA) = (int32_t)((uint32_t)I_(K, 0xBA) / (uint32_t)N); I_(K, 0xBE) /= N;
     }
     I_(K, 0xBE) -= I_(K, 0xAE) / 16;
     if (4000 < I_(K, 0xBE)) I_(K, 0xAE) -= (I_(K, 0xBE) - 4000) / 256;
@@ -519,7 +521,7 @@ static void rival_month(Sim *s, uint8_t *J)
         int32_t a = I_(K, 0x8A) * 320 / 128, b = I_(K, 0x8A) * 160 / 128;
         int32_t v = (a - b) * ((B_(K, 0x48) - c1) + C_(K, 0x21) + C_(J, 0x27) / 8 - C_(J, 0x28) / 8 + r / 2) / (den ? den : 1) + b;
         S_(K, 0x1D) = (int16_t)(v < 0 ? 0 : v);
-        int k = XC(s, 0xBDE7C + B_(J, 0x1B) + B_(J, 0x1A) * 5) + C_(J, 0x27) * 2;
+        int k = X8(s, 0xBDE7C + B_(J, 0x1B) + B_(J, 0x1A) * 5) + C_(J, 0x27) * 2;   /* 0x6EE22 : octet NON signé (le remake le lisait signé : prix négatifs) */
         S_(K, 0xF2) = (int16_t)(U_(K, 0xF4) * k / 100 + S_(K, 0xF4));
         S_(K, 0xFE) = (int16_t)(U_(K, 0x100) * k / 100 + S_(K, 0x100));
         S_(K, 0xE8) = (int16_t)(k * U_(K, 0xEA) / 100 + S_(K, 0xEA));

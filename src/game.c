@@ -681,6 +681,11 @@ static void ride_music(Game *g)
         if (vol != g->atmos_vol) { g->atmos_vol = vol; music_sfx_loop(g->music, SFX_ATMOS, vol); }
     } else if (g->screen != SCREEN_GAME && g->atmos_vol) { g->atmos_vol = 0; music_sfx_loop(g->music, SFX_ATMOS, 0); }
     music_update(g->music, 1000 / 30);                     /* le jeu tourne à 30 images/s */
+    if (g->screen == SCREEN_GAME) g->lgf_quiet = 0;
+    else if (g->lgf_quiet) {                               /* formulaire Legacy : pas de musique d'attraction du parc de fond */
+        if (g->music_state) { music_stop(g->music); g->music_state = 0; }
+        return;
+    }
     if (g->music_state == -1) { music_stop(g->music); g->music_state = 0; return; }
     if (g->music_state != 1) return;
     const Obj *r = &g->w.o[g->music_ride];

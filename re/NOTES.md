@@ -3087,3 +3087,21 @@ Spectacles (0x30803) : +0x59 = n° du spectacle, **+0x36 = rang dans la suite 0x
 du numéro, +0x87 = image du décor, +0x92 compteur d'images. Importés : les quatre spectacles du parc de démo font les
 mêmes tours et les mêmes entrées que le jeu sur les deux intervalles.
 
+### Météo, artistes, choix de sortie des visiteurs — 29 novembre 2026
+- **La météo fausse la comparaison** : 0xB14CC.. n'est pas sauvé. Sur MATT G1→GY le remake tirait une pluie (−30 de
+  bonheur à tous les visiteurs) que le jeu n'a pas eue (aucun visiteur « parapluie », +5 & 0x80, dans les sauvegardes
+  de test). Option `sans-meteo` d'otp_dos ; avec elle, sur MATT G1→GY, chaque visiteur reste à moins de 30 points
+  du jeu (Σ −371 contre −380). Les relevés plus anciens « dans la plage » du parc de démo l'étaient en partie grâce
+  à des pluies du remake.
+14. **Artistes au repos (0x326DA) et en marche (0x32A06), choix du public (0x32E81)**, transcrits dans l'ordre : au
+   repos, compte +0x14, regard 1 à 5 cases devant, +0x20 divisé par 2, < 26 → vers l'arrêt du bus (B+0x2CA :
+   x − (hasard(10) − 5), **y − hasard(5)** ; le remake visait la rangée du mur − 1), demi-tour d'un quart quand
+   +0x14 % (+0x20 / 4) = 0 (un tirage, toujours ; le remake comptait sur l'horloge, deux tirages, une fois sur deux),
+   puis 0x32E81 en dernier ; image de repos MSTA[+0x28 + sens]. En marche : si un visiteur est à côté (même content),
+   l'artiste ne bouge pas ce top. 0x32E81 tel quel : visiteur en état 8 (le test « état 10 / 12 » porte sur l'artiste)
+   et +0x8B de l'artiste < 1.
+15. **Choix de sortie d'un visiteur** (0x22E22, fin) : pour la case voisine, le jeu lit 0xB4990[PROPRIÉTÉS] (mot +0 de
+   0xB44D9) au lieu de 0xB4990[forme] ; vérifié dans le code machine (0x23F1A, 0x23F7C, 0x23FC7 : movzwl 0xB44D9 puis
+   movzbl 0xB4990). Bug d'origine gardé.
+Restent sur FN G0→G1 (sans météo) : bonheur total +6 %, bonus de décor +7 %, ventes −8 %, à la limite de la plage.
+

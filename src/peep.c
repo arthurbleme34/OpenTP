@@ -387,12 +387,6 @@ int peep_force_pause(Sim *s, int i) { return needs_ex(s, i, 1, 1); }
 
 static int tile_is_path(Sim *s, int x, int y) { return (props_at(s, x, y) & TP_PATH) && in_map(x, y); }
 
-/* sorties d'une case d'allée : table 0xB4990 indexée par l'octet de forme (+3 de 0xB44D9) */
-static int path_exits(Sim *s, int x, int y)
-{
-    if (!tile_is_path(s, x, y)) return 0;
-    return s->r->exits[s->r->shape[W->map[y][x].type] & 63] & 15;
-}
 
 
 /* sortie de file (case de propriété 0x10) : conditions 0x280E4 */
@@ -583,7 +577,11 @@ static int pick_exit(Sim *s, Obj *o, int x, int y, int ex, int back)
     if (k > nc - 1) k = nc / 2;
     int d = cand[k];
     if (d != o->dir) {
-        int nex = path_exits(s, x + DX[d], y + DY[d]);
+        /* 0x22E22 lit les sorties de la case voisine en 0xB4990[PROPRIÉTÉS] (mot +0 de 0xB44D9) et non 0xB4990[forme]
+           (+3) comme pour la case courante : bug d'origine gardé, vérifié dans le code machine en 0x23F1A / 0x23F7C / 0x23FC7 (movzwl 0xB44D9 puis
+           movzbl 0xB4990) : pour une allée, propriété 2 → sorties de la forme 2 */
+        int np = props_at(s, x + DX[d], y + DY[d]);
+        int nex = (uint32_t)np < 0x10000 - 0x4990 ? s->r->tab[0x4990 + np] : 0;
         if (!(opts & (1 << o->dir))) {
             if ((nex & (1 << back)) && !(nex & (1 << d)) && (rnd(s, 0x10000) & 4)) d = (d + 2) & 3;
         } else if ((nex & (1 << back)) && (rnd(s, 0x10000) & 4)) d = o->dir;

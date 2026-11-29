@@ -43,12 +43,15 @@ static void go_to(Obj *o, int x, int y, int state, int then)
 
 /* ------------------------------------------------------------- artistes */
 
-/* 0x32E81 : un visiteur à divertir sur sa case ou une voisine */
+/* 0x32E81 : un visiteur à divertir sur sa case ou une voisine. Renvoie 4 si le spectacle commence (état 6, case visée
+   +0x4D, animation +0x2A), sinon le sens vers le dernier visiteur vu qui n'en a pas besoin (case même : 2), sinon −1.
+   Condition telle que dans le code : visiteur en état 8 (le test « état 10 / 12 » porte sur l'artiste, jamais vrai)
+   et +0x8B de l'ARTISTE < 1 (jamais posé : toujours vrai). */
 static int artist_spot(Sim *s, int i)
 {
     Obj *o = &W->o[i];
-    int x = obj_tx(o), y = obj_ty(o);
-    static const int8_t OX[5] = { 0, 0, 1, 0, -1 }, OY[5] = { 0, -1, 0, 1, 0 };
+    int x = obj_tx(o), y = obj_ty(o), seen = -1;
+    static const int8_t OX[5] = { 0, 0, 1, 0, -1 }, OY[5] = { 0, -1, 0, 1, 0 };   /* 0xB4928 */
     for (int k = 0; k < 5; k++) {
         int nx = x + OX[k], ny = y + OY[k];
         if (!in_map(nx, ny)) continue;
@@ -58,44 +61,57 @@ static int artist_spot(Sim *s, int i)
             if (v->happy <= P->happy_hi || (W->weather & 7)) {   /* 0x32E81 : par mauvais temps, n'importe qui */
                 o->state = S_ART_SHOW; o->bx = (int16_t)nx; o->by = (int16_t)ny; o->steps = 0;   /* +0x14 = 0 */
                 obj_set_anim(s, o, stype(s, o)->act);
-                return 1;
+                return 4;
             }
-            if (k) o->dir = (int16_t)(k - 1);
+            seen = k ? k - 1 : 2;
         }
     }
-    return 0;
+    return seen;
 }
+
+/* animation de repos tournée (MSTA[+0x28 du type + sens], 0x326DA) */
+static void artist_idle_anim(Sim *s, Obj *o) { obj_set_anim(s, o, stype(s, o)->idle + (o->dir & 3)); }
 
 static void artist(Sim *s, int i)
 {
     Obj *o = &W->o[i];
     switch (o->state) {
-    case S_ART_IDLE:
-        anim_step(s, o, 6);
-        if (artist_spot(s, i)) return;
-        if (o->since > 3 && W->ticks % (o->since / 4) == 0 && rnd(s, 2)) o->dir = (int16_t)((o->dir + (rnd(s, 2) ? 1 : 3)) & 3);
-        if (--o->timer > 0) return;
-        {
-            int x = obj_tx(o), y = obj_ty(o), n = rnd(s, 5) + 1;
-            for (int k = 1; k <= n; k++) {
-                int nx = x + DX[o->dir] * k, ny = y + DY[o->dir] * k;
-                if (!in_map(nx, ny) || (props_at(s, nx, ny) & MASK_ARTIST & ~TP_PATH)) break;
-                if (count_on_tile(s, nx, ny, CL_PEEP, -1)) { go_to(o, nx, ny, S_ART_WALK, S_ART_IDLE); walk_anim(s, o, o->dir); return; }
+    case S_ART_IDLE:                                   /* 0x326DA, dans l'ordre du code */
+        if (W->ticks % 6 == 0) o->frame = (int16_t)anim_next(s->anim, o->frame);
+        if (--o->timer < 1) {                          /* +0x14 */
+            o->timer = 0;
+            int x = obj_tx(o) + DX[o->dir & 3], y = obj_ty(o) + DY[o->dir & 3], n = rnd(s, 5) + 1;
+            while (n && in_map(x, y) && !(props_at(s, x, y) & MASK_ARTIST)) {   /* un visiteur droit devant, 1 à 5 cases */
+                if (count_on_tile(s, x, y, CL_PEEP, -1)) { go_to(o, x, y, S_ART_WALK, S_ART_IDLE); walk_anim(s, o, o->dir & 3); return; }
+                n--; x += DX[o->dir & 3]; y += DY[o->dir & 3];
             }
+            o->since = (int32_t)((uint32_t)o->since >> 1);   /* +0x20 */
+            if ((uint32_t)o->since < 26) {             /* vers l'arrêt du bus (B+0x2CA) : x − (hasard(10) − 5), y − hasard(5) */
+                int gx = W->meet_x - (rnd(s, 10) - 5), gy = W->meet_y - rnd(s, 5);
+                go_to(o, gx, gy, S_ART_WALK, S_ART_IDLE); walk_anim(s, o, o->dir & 3);
+                return;
+            }
+            o->timer = (int16_t)o->since;
         }
-        o->since /= 2;
-        if (o->since < 26) {
-            go_to(o, W->meet_x - (rnd(s, 10) - 5), W->gate_y - 1 - rnd(s, 5), S_ART_WALK, S_ART_IDLE);
-            walk_anim(s, o, o->dir);
-            return;
+        if (o->since >> 2 && (uint32_t)(uint16_t)o->timer % ((uint32_t)o->since >> 2) == 0) {   /* tourne d'un quart, un tirage */
+            o->dir = (int16_t)((o->dir + (rnd(s, 2) ? 1 : -1)) & 3); artist_idle_anim(s, o);
         }
-        o->timer = o->since;
-        obj_set_anim(s, o, stype(s, o)->idle);
+        {
+            int r = artist_spot(s, i);
+            if (r >= 0 && r != 4) { o->dir = (int16_t)r; artist_idle_anim(s, o); }
+        }
         return;
-    case S_ART_WALK: {
-        if (o->steps == 0 && artist_spot(s, i)) return;
-        int r = staff_walk(s, i, 50, MASK_ARTIST);
-        if (r) { o->state = S_ART_IDLE; o->timer = o->since = 400; obj_set_anim(s, o, stype(s, o)->idle); }
+    case S_ART_WALK: {                                 /* 0x32A06 */
+        if (o->steps > 0) {
+            obj_move(s, i); anim_step(s, o, 4);
+            if (--o->steps > 0) return;
+            o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
+        }
+        if (artist_spot(s, i) != -1) return;           /* un visiteur à côté : spectacle, ou il s'arrête là ce top */
+        int d = pathfind(s, i, 50, MASK_ARTIST);
+        if (d < 0 || d == 4) { o->state = S_ART_IDLE; o->timer = 400; o->since = 400; artist_idle_anim(s, o); return; }
+        if (d != o->dir || o->anim == 0) walk_anim(s, o, d);
+        o->steps = (int16_t)(256 / (o->speed ? o->speed : 16));
         return;
     }
     case S_ART_SHOW: {                                 /* 0x32BCF */
@@ -125,7 +141,7 @@ static void artist(Sim *s, int i)
                 }
                 if (W->weather & 7) v->umbrella = 1;
             }
-        o->state = S_ART_IDLE; o->dir = 2; o->timer = o->since = 400; o->steps = 400; obj_set_anim(s, o, stype(s, o)->idle);
+        o->state = S_ART_IDLE; o->dir = 2; o->timer = o->since = 400; o->steps = 400; artist_idle_anim(s, o);
         return;
     }
     case S_ART_HURT:

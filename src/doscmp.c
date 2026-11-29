@@ -1,6 +1,8 @@
 /* Comparaison DOS / remake : importe une sauvegarde d'origine (G0), fait tourner le remake jusqu'à l'horloge d'une
    seconde sauvegarde (G1) prise plus tard dans la même partie, puis compare les compteurs.
-   Usage : otp_dos <dossier DATA> <G0> <G1> [étape 1-4] [graines]
+   Usage : otp_dos <dossier DATA> <G0> <G1> [étape 1-4] [graines] [sans-meteo]
+     sans-meteo : pas de mauvais temps pendant la reprise (la météo 0xB14CC n'est pas sauvée ; une pluie tirée par le
+                  remake et pas par le jeu enlève du bonheur à tous les visiteurs)
      étape   : import partiel (4 = tout, par défaut) ; en dessous de 3 on ne fait que vérifier l'import
      graines : nombre de reprises avec une graine du hasard décalée (dispersion du remake ; 1 = graine sauvée seule)
    Rien des sauvegardes n'est écrit : le relevé va sur la sortie standard. */
@@ -30,7 +32,8 @@ static void vec(const DosStats *s, long v[NF])
 int main(int argc, char **argv)
 {
     if (argc < 4) { fprintf(stderr, "usage : %s <dossier DATA> <G0> <G1> [étape 1-4] [graines]\n", argv[0]); return 2; }
-    int stage = argc > 4 ? atoi(argv[4]) : 4, seeds = argc > 5 ? atoi(argv[5]) : 1;
+    int stage = argc > 4 ? atoi(argv[4]) : 4, seeds = argc > 5 ? atoi(argv[5]) : 1, no_weather = 0;
+    for (int k = 4; k < argc; k++) if (!strcmp(argv[k], "sans-meteo")) no_weather = 1;
     if (seeds < 1) seeds = 1;
     if (game_init(&g, argv[1])) { fprintf(stderr, "données introuvables\n"); return 2; }
     DosSave a, b;
@@ -51,6 +54,7 @@ int main(int argc, char **argv)
     if (seeds > 64) seeds = 64;
     for (int k = 0; k < seeds; k++) {
         if (k) { dos_import(&g.sim, &a, stage, NULL); g.w.rng ^= (uint32_t)k * 0x9E3779B9u; }
+        if (no_weather) g.w.wcount = 4;                /* 0x12B1F : plus de nouvel épisode cette année */
         g.paused = 0; g.screen = SCREEN_GAME;
         long guard = 0; uint32_t r0 = g.sim.rnd_count;
         while (g.w.clock < s1.clock && guard++ < 200000) game_tick(&g);

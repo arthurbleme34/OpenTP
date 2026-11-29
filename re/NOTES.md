@@ -3050,4 +3050,10 @@ Comparaison par visiteur (même numéro d'objet, écart de bonheur entre deux sa
 ont exactement le même écart dans le remake ; les autres ont divergé (chemin, artiste rencontré).
 À suivre : sur FN G0→G1, le remake donne 50 % de bonus de décor en plus (K+0x37 : +1 959 contre +1 308) et un bonheur
 total plus haut (+16 %), alors que G1→GY et l'autre parc concordent ; rivière (0x3006A) et ventes un peu basses.
+Importeur, suite : l'objet 0x1C est l'**entrée-station** quand c'est le +0x49 de la station (rivière, karts : dessinée
+par orientation) et un simple dessin sinon (montagnes russes, dont l'entrée +0x49 est un objet 6). Un visiteur en pause
+(état 60 / 26) garde dans +0x20 l'étape de l'état repris (+0xBC) : sans elle, un visiteur en pause au portail, déjà
+entré, repayait l'entrée (K+0x33 + 1 sur le relevé). Bonheur total du parc de démo maintenant dans la plage ; restent
+un peu hors plage les ventes (−9 %), la faim et le bonus de décor (+7 %), sans écart de règle trouvé dans 0x68149
+(achat, relu : identique) ni 0x277E1.
 

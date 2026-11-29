@@ -353,7 +353,7 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->cash = (q[5] & 1) != 0; o->nobub = (q[5] & 2) != 0; o->fount = (q[5] & 8) != 0;
     o->detour = (int16_t)((q[5] >> 4) & 3); o->seen = (q[5] & 0x40) != 0; o->umbrella = (q[5] & 0x80) != 0;
     o->last_bubble = 18;
-    if (o->state == P_GATE || o->state == P_EXIT) o->sub = (uint8_t)s32(q, 0x20);
+    if (o->state == P_GATE || o->state == P_EXIT || o->resume == P_GATE || o->resume == P_EXIT) o->sub = (uint8_t)s32(q, 0x20);   /* aussi en pause (+0xBC = état repris) */
     if (o->state >= P_FLY && o->state <= P_FLY3) {   /* vol d'un éjecté (0x65A20) */
         o->fly_z = (int16_t)s16(q, 0x5F); o->fly_vz = (int16_t)s8(q, 0x65); o->fly_g = (int16_t)s16(q, 0x34);
         o->fly_b = (int16_t)u8(q, 0xC4); o->fly_s1 = (int16_t)u8(q, 0xB1); o->fly_s2 = (int16_t)u8(q, 0xB2); o->fly_hold = (int16_t)u8(q, 0x64);
@@ -401,8 +401,19 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
         else if (cls == 14 && i == u16(B, 0x2BE)) { if (stage >= 4) { import_bus(s, ds, i); n++; } }   /* n° du bus : B+0x2BE */
         else if (cls == 14) { import_building(s, ds, i, log); n++; }
         else if (cls == 2 && stage >= 4) { import_peep(s, ds, i); n++; }
-        else if (cls == 28 && log) fprintf(log, "    objet %d : 0x1C (dessin de la station %d, sans équivalent dans le remake) ignoré\n", i, u16(dobj(ds, i), 0x16));
+        else if (cls == 28 && log && u16(dobj(ds, u16(dobj(ds, i), 0x16)), 0x49) != i) fprintf(log, "    objet %d : 0x1C (dessin de la station %d, sans équivalent dans le remake) ignoré\n", i, u16(dobj(ds, i), 0x16));
         else if (cls && cls != 2 && log) fprintf(log, "    objet %d : classe %d non importée\n", i, cls);
+    }
+    for (int r = 1; r < DS_NOBJ; r++) {            /* entrée-station (objet 0x1C, rivière, karts…) quand c'est le +0x49 de la station */
+        if (W->o[r].cls != CL_RIDE) continue;
+        int d = W->o[r].door;
+        if (d > 0 && d < DS_NOBJ && dobj(ds, d)[4] == 28) {
+            const uint8_t *q = dobj(ds, d);
+            Obj *o = &W->o[d];
+            memset(o, 0, sizeof *o); common(o, q);
+            o->cls = CL_DOOR; o->link = (int16_t)r; o->ax = (int16_t)(o->x >> 8); o->ay = (int16_t)(o->y >> 8);
+            o->state = 0; o->speed = 16; o->steps = 0; n++;
+        }
     }
     for (int i = 1; i < MAX_OBJ; i++)              /* l'entrée d'une station est sur une case de son emprise : elle passe devant */
         if (W->o[i].cls == CL_DOOR && in_map(W->o[i].ax, W->o[i].ay)) W->map[W->o[i].ay][W->o[i].ax].bld = (int16_t)i;

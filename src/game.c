@@ -9,6 +9,7 @@
 #include "music.h"
 #include "i18n.h"
 #include "movie.h"
+#include "dosimport.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5395,10 +5396,44 @@ static int build_demo_orig(Game *g)
     return 1;
 }
 
+/* Parc de démonstration du jeu d'origine chargé tel quel : SAVE/DEMO.GY a le format des sauvegardes (lu par
+   l'importeur des sauvegardes DOS, comme 0x10977 le charge pour la démo). Rien n'est recopié dans le projet :
+   le fichier est lu dans le dossier du joueur. */
+static int load_demo_dos(Game *g)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/../SAVE/DEMO.GY", g->datadir ? g->datadir : ".");
+    DosSave ds;
+    if (dos_load(&ds, path)) return 0;
+    int n = dos_import(&g->sim, &ds, 4, NULL);
+    dos_free(&ds);
+    if (n <= 0) return 0;
+    g->toast_timer = 0; g->w.msg_new = 0; g->w.nnews = 0;
+    return 1;
+}
+
 static void build_demo_proc(Game *g);
 static void build_demo(Game *g)
 {
-    if (!build_demo_orig(g)) build_demo_proc(g);
+    if (!load_demo_dos(g) && !build_demo_orig(g)) build_demo_proc(g);
+}
+
+/* Parc reconstruit par le remake (sans DEMO.GY tel quel) : base fixe du test de non-régression (src/regress.c) */
+void game_demo_rebuilt(Game *g) { if (!build_demo_orig(g)) build_demo_proc(g); }
+
+/* Œuf de Pâques : taper « demo » au menu d'accueil ouvre le parc de démonstration d'origine comme une partie */
+static int play_demo_park(Game *g)
+{
+    if (!load_demo_dos(g)) return 0;
+    g->w.start_bal = (int32_t)restart_bal(g);
+    econ_world_init(&g->sim);
+    g->pince = 0; g->lg_tool = 0; g->demo_on = 0; g->demo_t = 0;
+    g->aw_seen = g->w.park.aw_year; g->tut = -1;
+    memcpy(g->owned, g->w.park.owned, sizeof g->owned); g->nparks = g->w.park.nparks; g->carry = -1;
+    g->selected = 0; g->tool = TOOL_NONE; g->window = WIN_NONE; win_close_all(g);
+    g->screen = SCREEN_GAME; g->paused = 0; g->menu_open = 0;
+    toast(g, T("Parc de démonstration"));
+    return 1;
 }
 
 static void build_demo_proc(Game *g)
@@ -6216,6 +6251,14 @@ void game_frame(Game *g)
         if (g->screen == SCREEN_SETUP) ui_setup_screen(g); else ui_world_screen(g);
         menu_clicks(g);
     } else if (g->screen == SCREEN_MENU) {
+        if (!u->focus && u->typed[0]) {                     /* œuf de Pâques : « demo » tapé au clavier */
+            size_t n = strlen(g->egg), m = strlen(u->typed);
+            for (size_t k = 0; k < m; k++) {
+                if (n + 1 >= sizeof g->egg) { memmove(g->egg, g->egg + 1, n); n--; }
+                char c = u->typed[k]; g->egg[n++] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c); g->egg[n] = 0;
+            }
+            if (n >= 4 && !strcmp(g->egg + n - 4, "demo")) { g->egg[0] = 0; if (play_demo_park(g)) return; }
+        }
         double t = (double)g->frame_count / 30.0;               /* promenade lente au-dessus du parc */
         g->w.camx = (int16_t)(32 * 24 + 40 * 8 - WORLD_W / 2 - 110 + 300 * sin(t / 23.0));
         g->w.camy = (int16_t)(40 * 16 - WORLD_H / 2 + 140 * sin(t / 31.0 + 1.0));

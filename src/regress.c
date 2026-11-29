@@ -18,6 +18,7 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage : %s <dossier DATA> [ticks]\n", argv[0]); return 2; }
     if (game_init(&g, argv[1])) { fprintf(stderr, "données introuvables\n"); return 2; }
+    game_demo_rebuilt(&g);                 /* base fixe : le parc reconstruit, pas DEMO.GY chargé tel quel par le menu */
     long T = argc > 2 ? atol(argv[2]) : 30000;
     World *w = &g.w;
     for (long t = 0; t <= T; t++) {

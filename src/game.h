@@ -120,6 +120,7 @@ typedef struct {
     int wm_on;
     int tiny;
     int mouse_out;
+    char egg[8];                                   /* œuf de Pâques du menu : dernières lettres tapées */
     int demo_on, demo_t, demo_mx, demo_my, fr_idle;   /* démo automatique 0x5B55A / 0x5B5D0 (0xD7760, 0xD787C, 0xD6606) */                       /* la souris a quitté la fenêtre (pas de défilement au bord) */
     int edge_t;                          /* 0xB14E9 : début du séjour au bord de l'écran (images), −1 = hors bord */
     int np_age, np_sex;                  /* formulaire d'origine : ÂGE 0xD66F3, SEXE 0xD66F4 */                            /* Maj + T : « rendre tout petit » (0xD7762) */                           /* touche M : carte du monde 0x560D2 pendant la partie */                      /* réglage « bus : manuel » (0xD7763 = 0), copié dans Sim.autobus_off */                         /* écran 0x54 : amélioration du bus (0x78CEF), après un double-clic sur l'arrêt */
@@ -157,6 +158,7 @@ enum { E_FAST = 1 << 0, E_AUTOSAVE = 1 << 2, E_HEAT = 1 << 6, E_PEEPINFO = 1 << 
 static inline int game_enh(const Game *g, uint32_t bit) { return !g->legacy && (g->enh & bit); }
 
 int  game_init(Game *g, const char *datadir);
+void game_demo_rebuilt(Game *g);   /* parc de démonstration reconstruit par le remake (test de non-régression) */
 void game_free(Game *g);
 void game_set_save_path(Game *g, const char *path);
 void game_settings_load(Game *g);   /* après game_set_save_path et l'ouverture du son */

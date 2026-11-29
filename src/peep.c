@@ -1094,7 +1094,10 @@ static void shop_states(Sim *s, int i)
             o->state = P_GAME;
             return;
         }
-        if (!m->serv) { shop_transaction(s, i); ride_pay_owed(s, b, 1); o->state = P_BACK; o->steps = 0; return; }
+        /* 0x260F4 : image de service +0x5F nulle (pas d'animation, ou déjà finie pour un autre client servi en même
+           temps) → la vente se fait aussitôt. Le remake avançait l'image 0, qui ne revient jamais à la première : les
+           clients servis ensemble à un comptoir restaient plantés (parc de démo, boutique 106) */
+        if (!m->serv || !b->serv_frame) { shop_transaction(s, i); ride_pay_owed(s, b, 1); o->state = P_BACK; o->steps = 0; return; }
         if (W->ticks % 3) return;
         b->serv_frame = (int16_t)anim_next(s->anim, b->serv_frame);
         if (b->serv_frame == anim_first(s->anim, m->serv)) { b->serv_frame = 0; shop_transaction(s, i); o->state = P_BACK; o->steps = 0; }

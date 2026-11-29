@@ -3127,4 +3127,12 @@ coûts : le dernier modèle (le plus cher : la Fontaine Centrale, recherche 61) 
 domaine se termine et ses points sont remis à 0. Simulation avec un budget constant de 16 à 3 000 : 1 128 budgets sur
 2 985 finissent sans la fontaine. Corrigé : quand un domaine 1, 2 ou 4 est fini (y compris dans une partie déjà
 sauvée, au passage mensuel suivant), ce qui reste à découvrir devient disponible, avec l'annonce habituelle.
+19. **Client servi (0x260F4, état 0x3A)** : si l'image de service de la boutique (+0x5F) est nulle, la vente se fait
+   aussitôt. Le remake avançait l'image 0, qui ne revient jamais à la première : deux clients servis ensemble au même
+   comptoir (le premier visiteur de la case est servi, et l'ajout en tête en fait souvent le dernier arrivé) → le
+   second restait figé des milliers de tops. Visible dans le parc de démo (boutique 106). Ventes : test de
+   non-régression 1 228 → 2 110 clients ; FN G0→G1 150 contre 161 dans le jeu (145 avant), MATT 285 contre 280.
+- **Train de l'Ouest (montagnes russes, mode 6)** : un passager peut attendre longtemps à quai (jusqu'à ~2 600 tops dans
+  le parc de démo) ; 0x41F3D ne fait partir le train que plein (0x30B19 → 0x31ED3 quand +0x30 ≥ +0x26), sans délai.
+  C'est le comportement d'origine (FN G1 → GY : le passager seul de l'attraction 127 attend toujours).
 

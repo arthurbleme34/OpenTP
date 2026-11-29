@@ -705,12 +705,15 @@ void music_sfx_loop_open(Music *m, int id, int vol)
     const uint8_t *pcm;
     if (!snd_len(m, id, &pcm)) return;
     L(m);
-    int tgt = vol * 0x7FFF / 127, free_c = -1;
+    /* 0x80568(…, 3, volume) → 0x805A4 : la boucle monte vers le volume donné (0xBED58, ici celui de la foule 0xB14B4) ;
+       parc vide → volume 0, on n'entend rien. Le remake partait d'au moins la moitié du volume : foule à l'ouverture
+       d'un parc encore vide */
+    int tgt = vol > 0 ? vol * 0x7FFF / 127 : 0, free_c = -1;
     for (int c = 0; c < 32; c++) {
         if (m->sc[c].id == id && m->sc[c].loop) { m->sc[c].target = tgt > m->sc[c].vol ? tgt : m->sc[c].vol; U(m); return; }
         if (!m->sc[c].id && free_c < 0) free_c = c;
     }
-    if (free_c >= 0) m->sc[free_c] = (SfxChan){ id, 1, 0, 0, 0x4100, tgt > 0x4100 ? tgt : 0x4100, MUSIC_CAT_AMB, 0, 256 };
+    if (free_c >= 0 && tgt > 0) m->sc[free_c] = (SfxChan){ id, 1, 0, 0, 0, tgt, MUSIC_CAT_AMB, 0, 256 };
     U(m);
 }
 

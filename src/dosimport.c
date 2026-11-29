@@ -442,16 +442,22 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
     if (!W->bus) {                                 /* pas de bus dans la sauvegarde : celui du remake, absent */
         W->bus = (int16_t)obj_new(s, CL_BUS); W->o[W->bus].state = BUS_ABSENT;
     }
-    /* listes d'objets par case : dans l'ordre d'origine (lien de la case puis +2, 0x185C1), en queue comme le remake ;
+    /* listes d'objets par case : dans l'ordre d'origine (lien de la case puis +2, 0x185C1) ; obj_place ajoute en tête,
+       on les pose donc à rebours ;
        les passagers (attraction, bus) n'y sont pas dans le remake */
     for (int y = 0; y < MAP_H; y++)
         for (int x = 0; x < MAP_W; x++)
-            for (int k = s16(ds->d + DS_MAP + (y * 64 + x) * 4, 0), g = 0; k > 0 && k < DS_NOBJ && g < DS_NOBJ; k = s16(dobj(ds, k), 2), g++) {
+        {
+            int16_t chain[DS_NOBJ]; int nc = 0;
+            for (int k = s16(ds->d + DS_MAP + (y * 64 + x) * 4, 0), g = 0; k > 0 && k < DS_NOBJ && g < DS_NOBJ; k = s16(dobj(ds, k), 2), g++) chain[nc++] = (int16_t)k;
+            while (nc--) {
+                int k = chain[nc];
                 Obj *o = &W->o[k];
                 if (o->cls == CL_FREE || o->cls == CL_RIDE || o->cls == CL_SHOP || o->cls == CL_DOOR || o->cls == CL_TOILET) continue;
                 if (o->cls == CL_PEEP && (o->state == P_RIDE || o->state == P_BUS)) continue;
                 if ((o->x >> 8) == x && (o->y >> 8) == y) obj_place(s, k);
             }
+        }
     for (int k = 1; k < MAX_OBJ; k++) {            /* reste (objet hors des listes) */
         Obj *o = &W->o[k];
         if (o->tile >= 0 || o->cls == CL_FREE || o->cls == CL_RIDE || o->cls == CL_SHOP || o->cls == CL_DOOR || o->cls == CL_TOILET) continue;

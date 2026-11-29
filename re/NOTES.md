@@ -3104,4 +3104,7 @@ mêmes tours et les mêmes entrées que le jeu sur les deux intervalles.
    0xB44D9) au lieu de 0xB4990[forme] ; vérifié dans le code machine (0x23F1A, 0x23F7C, 0x23FC7 : movzwl 0xB44D9 puis
    movzbl 0xB4990). Bug d'origine gardé.
 Restent sur FN G0→G1 (sans météo) : bonheur total +6 %, bonus de décor +7 %, ventes −8 %, à la limite de la plage.
+16. **Listes d'objets par case : ajout en tête** (0x185C1 : +2 = ancienne tête, +0 de l'ancienne tête = nouvel objet,
+   lien de la case = nouvel objet). Le remake ajoutait en queue ; l'ordre décide qui est diverti, servi ou contaminé
+   en premier. L'import pose les listes à rebours pour garder l'ordre sauvé.
 

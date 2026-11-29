@@ -87,7 +87,9 @@ void obj_unplace(Sim *s, int i)
     o->tnext = 0; o->tile = -1;
 }
 
-/* Rattache l'objet à la liste de sa case (en queue de liste) */
+/* Rattache l'objet à la liste de sa case, EN TÊTE comme 0x185C1 (lien de la case = nouvel objet, +2 = l'ancienne
+   tête) : l'ordre compte (premier visiteur diverti par un artiste, contagion de l'humeur, premier servi). Le remake
+   ajoutait en queue ; relevé DOS du parc de démo (visiteurs du bus divertis à l'entrée) */
 void obj_place(Sim *s, int i)
 {
     Obj *o = &s->w->o[i];
@@ -97,8 +99,7 @@ void obj_place(Sim *s, int i)
     if (o->tile == t) return;
     obj_unplace(s, i);
     int16_t *p = &s->w->map[ty][tx].occ;
-    while (*p) p = &s->w->o[*p].tnext;
-    *p = (int16_t)i; o->tnext = 0; o->tile = (int16_t)t;
+    o->tnext = *p; *p = (int16_t)i; o->tile = (int16_t)t;
 }
 
 void obj_free(Sim *s, int i)

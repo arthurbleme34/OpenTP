@@ -5164,6 +5164,7 @@ static void ui_options_window(Game *g)
             { E_PEEPINFO, "Fiche visiteur détaillée", "Ce qu'il fait et ce qui le gêne." },
             { E_GRAPHS, "Historique", "Finances → Historique : visiteurs, bonheur, saleté, argent, mois par mois." },
             { 0, "Jeu", NULL },
+            { E_TRAINGO, "Trains sans attendre", "Montagnes russes et trains : s'il n'arrive plus personne, le train part sans être plein (l'original attend qu'il soit plein)." },
             { E_REBUILD, "Reconstruire à neuf", "Fiche d'une attraction : payer son prix d'achat actuel pour la remettre à neuf (usure et compteur de tours à zéro), sans la démolir ni la reposer." },
             { 0, "Son", NULL },
             { E_PANSND, "Son positionnel (stéréo)", "Les bruitages suivent la position à l'écran : gauche / droite, plus bas hors de l'écran." },
@@ -6500,6 +6501,7 @@ void game_frame(Game *g)
         {   /* 0x11CB5 : vitesse 0xD6634 ; négative : un tic toutes les −n images (compteur 0xD7766), sinon n + 1 tics */
             int n;
             g->sim.autobus_off = g->bus_manual;                 /* réglage (Maj+B ou Recherche → Améliorations) */
+            g->sim.train_go = game_enh(g, E_TRAINGO);
         if (g->ospd < 0) { if (++g->spd_acc + g->ospd == 0) { g->spd_acc = 0; n = 1; } else n = 0; }
             else n = g->ospd + 1;
             for (int i = 0; i < n; i++) { if (land_due(g)) { g->land_ask = 1; break; } game_tick(g); }

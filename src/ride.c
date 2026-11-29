@@ -1117,14 +1117,24 @@ static void coaster_station(Sim *s, int i)
             o->next = r->next; r->next = (int16_t)p;
             o->ridden |= 1u << (s->r->ride[r->model].bit & 31);
             o->link = (int16_t)i; o->variant += 3; o->follower = 0;
-            r->carried++;
+            r->carried++; r->depart = 64;
             if (++r->aboard >= r->seats) {               /* 0x31ED3 */
                 r->nrides++;
                 r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
                 if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
                 r->phase = 1;
             }
-        } else if (r->owed && W->clock - r->built > 999) ride_pay_owed(s, r, 0);
+        } else {
+            if (r->owed && W->clock - r->built > 999) ride_pay_owed(s, r, 0);
+            /* amélioration du remake (désactivée par défaut) : plus personne en tête de file pendant ~512 tops →
+               le train part avec ceux qui sont montés ; l'original attend qu'il soit plein */
+            if (s->train_go && r->aboard > 0 && !p && !(W->ticks & 7) && --r->depart <= 0) {
+                r->nrides++;
+                r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;
+                if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
+                r->phase = 1;
+            }
+        }
     }
     if (r->phase == 1) r->phase = 2;
 }

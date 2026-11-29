@@ -346,6 +346,7 @@ typedef struct Sim {
     uint8_t sfx_q[32]; int sfx_n;     /* sons demandés par la simulation (SNDS0 : n° de fiche) */
     int8_t sfx_tx[32], sfx_ty[32];    /* case d'origine du son (−1 : sans position) — son positionnel du remake */
     int adv_help;                     /* 0xD661E : aide de la souris (0x149A4), lue par la règle 12 du conseiller */
+    int train_go;                     /* amélioration du remake : un train non plein part après une attente (0 = original) */
     int autobus_off;                  /* 0xD7763 = 0 (Maj + B) : achat automatique du bus coupé ; 1 au lancement (0x129F1) */
     int32_t res_next[6];              /* 0xD3588 : coût de la prochaine découverte de chaque domaine (jauges de l'écran de recherche) */
     uint32_t rnd_count;               /* tirages du hasard depuis le lancement (comparaison DOS : la graine sauvée dit combien le jeu en a fait) */

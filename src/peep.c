@@ -594,9 +594,9 @@ static int pick_exit(Sim *s, Obj *o, int x, int y, int ex, int back)
 static void become_head_or_follow(Sim *s, int i)
 {
     Obj *o = &W->o[i];
-    /* attraction fermée (réparation…) : on ne se range pas, on va jusqu'au bout et on repart (queue_walk) ;
-       sinon la file se défaisait et se reformait sans fin pendant une réparation */
-    if (o->link <= 0 || W->o[o->link].cls != CL_RIDE || W->o[o->link].open != 1) return;
+    /* 0x243DD se range derrière n'importe quel visiteur en attente (état 12, +0x1E nul) de la case, sans regarder si
+       l'attraction est ouverte ni à quelle attraction il attend (il en prend le +0x16). Le remake refusait de se ranger
+       devant une attraction fermée : 4 visiteurs de moins dans la file de l'attraction 112 (fermée) du parc de démo */
     /* en marchant, il se range derrière un visiteur qui attend sans suiveur sur sa case ; s'ils ont tous un
        suiveur, il prend le sens du plus avancé (somme des sous-positions la plus petite) pour les longer */
     Tile *t = tile_at(s, obj_tx(o), obj_ty(o));
@@ -604,7 +604,7 @@ static void become_head_or_follow(Sim *s, int i)
     for (int k = t ? t->occ : 0; k; k = W->o[k].tnext) {
         Obj *q = &W->o[k];
         if (k == i || q->cls != CL_PEEP || q->state != P_QWAIT) continue;
-        if (q->follower || q->link != o->link) {
+        if (q->follower) {
             int sum = (q->x & 255) + (q->y & 255);
             if (sdir < 0 || sum < best) { sdir = q->dir; best = sum; }
             continue;
@@ -635,6 +635,7 @@ static void become_head_or_follow(Sim *s, int i)
         }
         obj_place(s, i);
         o->dir = (int16_t)((d + 2) & 3); o->since = W->clock; o->state = P_QWAIT; o->steps = 0;
+        o->link = q->link;                                 /* +0x16 = celui du visiteur qu'il suit */
         set_slot(s, o, SL_TIRED);
         if (W->o[o->link].cls == CL_RIDE) W->o[o->link].waiting++;
         return;

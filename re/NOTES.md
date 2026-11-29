@@ -3107,4 +3107,15 @@ Restent sur FN G0→G1 (sans météo) : bonheur total +6 %, bonus de décor +7 %
 16. **Listes d'objets par case : ajout en tête** (0x185C1 : +2 = ancienne tête, +0 de l'ancienne tête = nouvel objet,
    lien de la case = nouvel objet). Le remake ajoutait en queue ; l'ordre décide qui est diverti, servi ou contaminé
    en premier. L'import pose les listes à rebours pour garder l'ordre sauvé.
+17. **Passagers dans la liste de leur case** : 0x30B19 (montée) ne retire pas le visiteur de la liste de sa case ;
+   dans toutes les sauvegardes, chaque passager (état 14) est chaîné à la case de sa position. Le remake l'en retirait.
+18. **Se ranger dans une file** (0x243DD) : le visiteur se met derrière n'importe quel visiteur en attente (état 12,
+   +0x1E nul) de la case et prend son +0x16, sans regarder si l'attraction est ouverte. Le remake refusait devant une
+   attraction fermée (garde-fou maison) : sur le parc de démo, l'attraction 112, à l'arrêt, avait 13 visiteurs en file
+   au lieu de 17, et les autres se promenaient (bonheur et bonus de décor trop hauts). Après correction : file 30
+   contre 35 en G1, tirages MATT G0→G1 3646 contre 3705 (3546 avant).
+- **Éjections** : 0x253BD pose le bonheur à −1000 (atterrissage d'un éjecté). Sur le parc de démo, entre G0 et G1,
+  deux passagers des montagnes russes (attraction 127, usée) ont été éjectés dans le jeu ; le remake en tire 0 à 2
+  selon la graine (compteur « éjectés » d'otp_dos ; OTP_DETAIL=1 détaille chaque graine). Avec une éjection double,
+  le bonheur total du remake perd environ 3 000 : une bonne part de l'écart restant vient de ce hasard.
 

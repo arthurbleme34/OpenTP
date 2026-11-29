@@ -454,14 +454,14 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
                 int k = chain[nc];
                 Obj *o = &W->o[k];
                 if (o->cls == CL_FREE || o->cls == CL_RIDE || o->cls == CL_SHOP || o->cls == CL_DOOR || o->cls == CL_TOILET) continue;
-                if (o->cls == CL_PEEP && (o->state == P_RIDE || o->state == P_BUS)) continue;
+                if (o->cls == CL_PEEP && o->state == P_BUS) continue;
                 if ((o->x >> 8) == x && (o->y >> 8) == y) obj_place(s, k);
             }
         }
     for (int k = 1; k < MAX_OBJ; k++) {            /* reste (objet hors des listes) */
         Obj *o = &W->o[k];
         if (o->tile >= 0 || o->cls == CL_FREE || o->cls == CL_RIDE || o->cls == CL_SHOP || o->cls == CL_DOOR || o->cls == CL_TOILET) continue;
-        if (o->cls == CL_PEEP && (o->state == P_RIDE || o->state == P_BUS)) continue;
+        if (o->cls == CL_PEEP && o->state == P_BUS) continue;
         if (o->cls == CL_BUS && o->state == BUS_ABSENT) continue;
         obj_place(s, k);
     }
@@ -486,7 +486,7 @@ void dos_stats_save(const DosSave *ds, DosStats *st)
         case 2:
             st->peeps++; st->pst[q[0x0C] < 96 ? q[0x0C] : 95]++;
             st->peep_happy += s16(q, 0x54); st->peep_money += u16(q, 0x6F); st->peep_food += s8(q, 0x50);
-            st->peep_drink += s8(q, 0x51); st->peep_stay += s16(q, 0x82); st->peep_calls += u16(q, 0xB3);
+            st->peep_drink += s8(q, 0x51); st->peep_stay += s16(q, 0x82); st->peep_calls += u16(q, 0xB3); st->flung += s16(q, 0x54) <= -900;
             break;
         case 4:
             if (st->nride < 32) { st->ride_obj[st->nride] = i; st->ride_carried[st->nride] = u16(q, 0x3C); st->ride_wear[st->nride] = u16(q, 0x2E); st->ride_nrides[st->nride] = u16(q, 0x3A); st->nride++; }
@@ -516,7 +516,7 @@ void dos_stats_world(Sim *s, DosStats *st)
         switch (o->cls) {
         case CL_PEEP:
             st->peeps++; st->pst[o->state < 96 ? o->state : 95]++;
-            st->peep_happy += o->happy; st->peep_money += o->money; st->peep_food += o->food; st->peep_drink += o->drink; st->peep_stay += o->stay; st->peep_calls += o->calls & 0xFFFF;
+            st->peep_happy += o->happy; st->peep_money += o->money; st->peep_food += o->food; st->peep_drink += o->drink; st->peep_stay += o->stay; st->peep_calls += o->calls & 0xFFFF; st->flung += o->happy <= -900;
             break;
         case CL_RIDE:
             if (st->nride < 32) { st->ride_obj[st->nride] = i; st->ride_carried[st->nride] = o->carried & 0xFFFF; st->ride_wear[st->nride] = o->wear & 0xFFFF; st->ride_nrides[st->nride] = o->nrides & 0xFFFF; st->nride++; }

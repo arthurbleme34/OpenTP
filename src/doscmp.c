@@ -14,18 +14,18 @@
 
 static Game g;
 
-#define NF 29
+#define NF 30
 static const char *FN[NF] = { "horloge", "compteur 0xD3AF8", "argent J+0x0A", "prêt J+0x12", "bonheur moyen K+0xAE",
     "présents K+0x1F", "visiteurs (objets)", "employés", "attractions", "boutiques", "passagers Σ+0x3C", "ventes Σ+0x14",
     "usure Σ+0x2E", "cases sales", "partis B+0x6BC", "Σ bonheur partis K+0x43", "visiteurs de l'année K+0x33",
     "Σ tours des partis B+0x6B8", "Σ bonheur visiteurs", "Σ argent visiteurs", "Σ faim visiteurs", "Σ séjour visiteurs",
-    "dernier bus K+0x47", "pénalité du bus B+0x6C0", "réputation K+0x21", "bus : x (+6)", "bus : état", "bonus de décor K+0x37", "Σ appels de l'humeur +0xB3" };
+    "dernier bus K+0x47", "pénalité du bus B+0x6C0", "réputation K+0x21", "bus : x (+6)", "bus : état", "bonus de décor K+0x37", "Σ appels de l'humeur +0xB3", "éjectés (bonheur ≤ −900)" };
 static void vec(const DosStats *s, long v[NF])
 {
     long t[NF] = { s->clock, s->ticks, s->money, s->loan, s->k_happy, s->present, s->peeps, s->staff, s->rides, s->shops,
                    s->carried, s->served, s->wear, s->dirt_tiles, s->leavers, s->happy_out, s->year_visitors, s->rides_out,
                    s->peep_happy, s->peep_money, s->peep_food, s->peep_stay,
-                   s->last_bus, s->penalty, s->rep, s->bus_x, s->bus_state, s->k_decor, s->peep_calls };
+                   s->last_bus, s->penalty, s->rep, s->bus_x, s->bus_state, s->k_decor, s->peep_calls, s->flung };
     memcpy(v, t, sizeof t);
 }
 
@@ -72,6 +72,8 @@ int main(int argc, char **argv)
         if (seeds > 1) printf("   [%ld .. %ld]%s", lo, hi, v1[k] < lo || v1[k] > hi ? "  hors plage" : "");
         printf("\n");
     }
+    if (getenv("OTP_DETAIL"))                          /* une ligne par graine : bonheur, décor, éjectés */
+        for (int j = 0; j < seeds; j++) printf("    graine %2d : Σ bonheur %ld, décor %ld, éjectés %ld\n", j, (long)rr[j].peep_happy, (long)rr[j].k_decor, (long)rr[j].flung);
     {   /* la graine est sauvée : on retrouve le nombre de tirages faits par le jeu entre les deux sauvegardes */
         uint32_t x = (uint32_t)(a.d[DS_RNG] | a.d[DS_RNG + 1] << 8 | a.d[DS_RNG + 2] << 16 | (uint32_t)a.d[DS_RNG + 3] << 24);
         uint32_t y = (uint32_t)(b.d[DS_RNG] | b.d[DS_RNG + 1] << 8 | b.d[DS_RNG + 2] << 16 | (uint32_t)b.d[DS_RNG + 3] << 24);

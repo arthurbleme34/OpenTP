@@ -59,8 +59,8 @@ void peep_board(Sim *s, int ri, int p)
     }
     if (r->head == p) { r->head = 0; r->waiting = 0; }
     ride_pay_owed(s, r, 0);
-    o->state = P_RIDE;
-    obj_unplace(s, p);
+    o->state = P_RIDE;     /* 0x30B19 ne retire pas le passager de la liste de sa case : il y reste (humeur contagieuse,
+                              comptes par case) ; relevé DOS : tous les passagers sauvés sont dans la liste de leur case */
     o->next = r->next; r->next = (int16_t)p;
     o->ridden |= 1u << (m->bit & 31);
     o->link = (int16_t)ri; o->variant += 3;
@@ -1001,7 +1001,7 @@ static void mono_station(Sim *s, int i)
         if (p && car && W->o[car].state == 8 && W->o[p].cls == CL_PEEP && W->o[p].state == P_QWAIT && W->o[p].link == i) {
             Obj *o = &W->o[p], *c = &W->o[car];             /* 0x30C65 */
             queue_pop(s, r, o, p);
-            o->state = P_RIDE; obj_unplace(s, p);
+            o->state = P_RIDE;
             o->ridden |= 1u << (s->r->ride[r->model].bit & 31);
             o->link = (int16_t)i; o->variant += 3;
             o->next = c->head; c->head = (int16_t)p; o->follower = (int16_t)car;
@@ -1113,7 +1113,7 @@ static void coaster_station(Sim *s, int i)
             Obj *o = &W->o[p];
             queue_pop(s, r, o, p);
             ride_pay_owed(s, r, 0);
-            o->state = P_RIDE; obj_unplace(s, p);
+            o->state = P_RIDE;
             o->next = r->next; r->next = (int16_t)p;
             o->ridden |= 1u << (s->r->ride[r->model].bit & 31);
             o->link = (int16_t)i; o->variant += 3; o->follower = 0;

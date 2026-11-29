@@ -47,6 +47,7 @@ struct Music {
     Archive snd;                 /* SNDS0-1 */
     char dir[1024]; int bank;    /* dossier DATA ; jeu de fichiers en cours (0 jeu, 1 intro) */
     SfxChan sc[32]; int sfx_on;
+    int fl_left, fl_seg, fl_click, fl_step, fl_on; uint32_t fl_rng; float fl_env, fl_ph;   /* lecteur de disquette synthétisé */
     int sfx_gain;                /* (ancien réglage unique, = gain de la catégorie « bruitages du parc ») */
     int cat_gain[MUSIC_NCAT];    /* remake, Options > Son : volume de chaque famille de sons en % (100 = niveau d'origine) */
     int song_cat;                /* famille du morceau en cours : MUSIC_CAT_RIDE ou MUSIC_CAT_EVENT */
@@ -606,6 +607,38 @@ static void sfx_mix_st(Music *m, const int16_t *mono, int16_t *lr, int n, int ra
         for (int k = 0; k < len; k++) { lr[2 * (base + k)] = soft_clip(accl[k]); lr[2 * (base + k) + 1] = soft_clip(accr[k]); }
     }
 }
+/* Bruit de lecteur de disquette, synthétisé (aucun échantillon) : rafales de pas du moteur de la tête (clics secs à
+   80..200 par seconde), entrecoupées de silences où ronronne le moteur de rotation */
+void music_floppy(Music *m, int ms) { if (m) { m->fl_left = ms; m->fl_seg = 0; m->fl_rng = 0x1234567u; m->fl_env = 0; } }
+static void floppy_mix(Music *m, int16_t *lr, int n, int rate)
+{
+    if (!m || m->fl_left <= 0) return;
+    for (int k = 0; k < n; k++) {
+        if (m->fl_seg <= 0) {                          /* nouveau segment : rafale de pas ou pause */
+            m->fl_rng = m->fl_rng * 1664525u + 1013904223u;
+            m->fl_on = !m->fl_on;
+            m->fl_seg = rate * (m->fl_on ? 120 + (int)(m->fl_rng >> 24) % 300 : 60 + (int)(m->fl_rng >> 25) % 250) / 1000;
+            m->fl_step = rate / (80 + (int)((m->fl_rng >> 16) & 127));
+            m->fl_click = 0;
+        }
+        m->fl_seg--;
+        float v = 0.0f;
+        if (m->fl_on) {
+            if (m->fl_click-- <= 0) { m->fl_click = m->fl_step; m->fl_env = 1.0f; }
+            m->fl_rng = m->fl_rng * 1664525u + 1013904223u;
+            float noise = (float)(int32_t)m->fl_rng / 2147483648.0f;
+            v += m->fl_env * (0.55f * noise + 0.45f * (m->fl_env > 0.6f ? 1.0f : -0.5f));
+            m->fl_env *= 0.93f;
+        }
+        m->fl_ph += 2.0f * 3.14159265f * 47.0f / (float)rate;   /* moteur de rotation */
+        if (m->fl_ph > 6.2831853f) m->fl_ph -= 6.2831853f;
+        v += 0.05f * sinf(m->fl_ph);
+        int s = (int)(v * 7000.0f);
+        for (int c = 0; c < 2; c++) { int x = lr[2 * k + c] + s; lr[2 * k + c] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+    }
+    m->fl_left -= n * 1000 / rate;
+}
+
 void music_render_stereo(Music *m, int16_t *lr, int n, int rate)
 {
     static int16_t mono[8192];
@@ -616,6 +649,7 @@ void music_render_stereo(Music *m, int16_t *lr, int n, int rate)
         memset(mono, 0, sizeof *mono * (size_t)len);
         if (m->mode == MUSIC_FM && m->have_bnk) fm_render(m, mono, len, rate);
         sfx_mix_st(m, mono, lr + 2 * base, len, rate);
+        floppy_mix(m, lr + 2 * base, len, rate);
     }
 }
 void music_sfx_at(Music *m, int id, int once, int pan, int att)

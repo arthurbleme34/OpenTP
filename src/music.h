@@ -41,6 +41,7 @@ int    music_has_midi(const Music *m);
 /* 0x80A20 : jouer le morceau n (1 = RIDE1.HMP…) ; 0x80990 : arrêter ; 0x80E40 : tempo (100 = normal) */
 void   music_play(Music *m, int song);
 void   music_stop(Music *m);
+void   music_floppy(Music *m, int ms);   /* bruit de lecteur de disquette (synthétisé) pendant ms millisecondes */
 void   music_tempo(Music *m, int tempo);
 /* 0x66BA0 / 0x66D18 : vibrato de hauteur d'une attraction usée (1) ou normal (0) */
 void   music_worn(Music *m, int worn);

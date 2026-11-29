@@ -120,6 +120,7 @@ typedef struct {
     int wm_on;
     int tiny;
     int mouse_out;
+    int boot_t;                                    /* écran DOS au lancement d'une partie Legacy (images restantes) */
     int open_saves;                                /* demande d'ouvrir le dossier des sauvegardes (Finder / Explorateur) */
     char egg[8];                                   /* œuf de Pâques du menu : dernières lettres tapées */
     int demo_on, demo_t, demo_mx, demo_my, fr_idle;   /* démo automatique 0x5B55A / 0x5B5D0 (0xD7760, 0xD787C, 0xD6606) */                       /* la souris a quitté la fenêtre (pas de défilement au bord) */

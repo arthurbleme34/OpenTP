@@ -5801,7 +5801,7 @@ static void new_game_cards(Game *g)
         g->form_init = 1; g->new_mode = 2; g->new_diff = 1; g->new_vis = 0; g->new_rivals = 0; g->new_force = 0; g->new_played = 0;
     }
     g->screen = SCREEN_SETUP; g->ui.focus = 1;
-    if (g->legacy) { g->ui.typed[0] = 0; g->ui.backspace = 0; FR_t = 1; FR_state = 1; }   /* formulaire d'origine (lg_form) */
+    if (g->legacy) { g->ui.typed[0] = 0; g->ui.backspace = 0; FR_t = 1; FR_state = 1; g->boot_t = 1; music_floppy(g->music, 3300); }   /* formulaire d'origine (lg_form), précédé de l'écran DOS */
 }
 
 static void ui_main_menu(Game *g)
@@ -6200,6 +6200,24 @@ void game_frame(Game *g)
     if (!(u->down & 1)) g->drag_win = 0;                  /* fenêtre fermée pendant qu'on la tirait */
     int opt_pressed = u->pressed;                         /* Options ouvertes : seul leur contenu reçoit le clic */
     if (g->opt_open) { u->pressed = 0; u->rpressed = 0; u->wheel = 0; }
+    if (g->boot_t) {                                      /* remake : invite DOS et lecteur de disquette avant le formulaire */
+        int f = g->boot_t++;
+        ui_rect(u, 0, 0, UI_W, UI_H, 0, 0xFF000000u);
+        static const char *L[] = { "C:\\>CD THEME", "C:\\THEME>THEME" };
+        int lh = 26, x0 = 40, y0 = 40, shown = f < 25 ? 0 : f < 55 ? 1 : 2;
+        for (int k = 0; k < 2; k++) {
+            const char *s = L[k]; int n = (int)strlen(s), vis = k < shown ? n : k == shown ? (k == 0 ? (f - 5) / 2 : (f - 30) / 2) : -1;
+            if (vis > n) vis = n;
+            if (vis < 0) continue;
+            char b[40]; snprintf(b, sizeof b, "%.*s%s", vis, s, (f / 8) % 2 == 0 && k == shown ? "_" : "");
+            ui_text(u, x0, y0 + k * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "%s", b);
+        }
+        if (shown == 2 && (f / 8) % 2 == 0) ui_text(u, x0, y0 + 2 * lh, 20, FONT_REGULAR, 0xFFBBBBBBu, ALIGN_LEFT, "_");
+        ui_block(u, 0, 0, UI_W, UI_H);
+        if (u->pressed || f > 100) { u->pressed = 0; g->boot_t = 0; music_floppy(g->music, 0); }
+        music_update(g->music, 1000 / 30);
+        return;
+    }
     if (g->cut_kind) { cut_frame(g); music_update(g->music, 1000 / 30); return; }
     if (g->mv_kind) { movie_frame(g); music_update(g->music, 1000 / 30); return; }
 
@@ -6550,6 +6568,7 @@ void game_key(Game *g, int key, int down)
 {
     if (key < 0 || key >= K__COUNT) return;
     g->held[key] = down;
+    if (g->boot_t) { if (down) { g->boot_t = 0; music_floppy(g->music, 0); } return; }   /* écran DOS : une touche le passe */
     if (g->cut_kind) { if (down) cut_end(g); return; }
     if (g->mv_kind) { if (down) movie_end(g); return; }   /* 0xDE688 : une touche arrête le film */   /* 0x5C7D1 : une touche arrête l'animation */
     if (down && key == K_ESC && (g->kmod & 4) && g->screen == SCREEN_GAME) { g->quit_ask = 1; return; }   /* 0x142B6 : Alt + Échap */

@@ -3056,4 +3056,12 @@ par orientation) et un simple dessin sinon (montagnes russes, dont l'entrée +0x
 entré, repayait l'entrée (K+0x33 + 1 sur le relevé). Bonheur total du parc de démo maintenant dans la plage ; restent
 un peu hors plage les ventes (−9 %), la faim et le bonus de décor (+7 %), sans écart de règle trouvé dans 0x68149
 (achat, relu : identique) ni 0x277E1.
+**Le dessin consomme le hasard du jeu** (relevé des 51 fonctions qui appellent 0x18B92) : 0x1DD27 (voitures sur la
+voie, bus) tire un nombre pour faire trembler une voiture d'attraction usée (usure > fiabilité, −(hasard & 3) en
+hauteur) ; 0x69840 (passagers dessinés) choisit au hasard le visiteur montré dans le labyrinthe (+0x4D / +0x85 de
+l'attraction, image du visiteur posée par le dessin, 0xB4E5A). Ces tirages n'ont lieu que pour ce qui est à l'écran :
+la suite du hasard du jeu dépend de la vue, une reprise exacte est donc impossible en général, et une partie de
+l'écart sur le nombre de tirages (parc de démo : −115 sur 20 261) vient de là. Le remake garde un hasard
+indépendant de l'affichage (choix voulu, à garder) ; le dessin du labyrinthe ne touche pas la simulation.
+Aussi hors simulation dans l'original, mais sur le même hasard : 0x36BFC / 0x398DF (écran des pensées, 3 et 4 tirages).
 

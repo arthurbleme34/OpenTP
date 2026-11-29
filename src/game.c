@@ -6842,7 +6842,7 @@ static void ui_slots_window(Game *g)                         /* sauver (1) ou ch
         drawn = (long)g->frame_count;
     }
     ui_block(u, 0, 0, UI_W, UI_H);
-    int save = g->slots_mode == 1, rh = UI_H < 720 ? 48 : 54, w = 620, h = 96 + NSLOT * rh + 20, x = (UI_W - w) / 2, y = (UI_H - h) / 2, close = 0;
+    int save = g->slots_mode == 1, rh = UI_H < 720 ? 48 : 54, w = 620, h = 96 + NSLOT * rh + 64, x = (UI_W - w) / 2, y = (UI_H - h) / 2, close = 0;
     ui_window(g, 17, &x, &y, w, h, save ? T("Sauvegarder la partie") : T("Charger une partie"), &close);
     if (close) { g->slots_mode = 0; return; }
     ui_text(u, x + 20, y + 50, 13, FONT_REGULAR, COL_MUTED, ALIGN_LEFT, save ? T("Choisissez un emplacement (un emplacement occupé est remplacé).") : T("Choisissez la partie à reprendre."));
@@ -6864,6 +6864,7 @@ static void ui_slots_window(Game *g)                         /* sauver (1) ou ch
             g->slots_mode = 0; g->menu_open = 0; slots_frame = -1000;
         }
     }
+    if (ui_button(u, x + 16, y + h - 50, 300, 34, T("Ouvrir le dossier des sauvegardes"), 14, 0)) g->open_saves = 1;   /* ouvert par main_sdl.c */
 }
 
 int game_init(Game *g, const char *datadir)

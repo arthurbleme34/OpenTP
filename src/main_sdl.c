@@ -462,6 +462,13 @@ int main(int argc, char **argv)
             if (!world || !argb) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return 1; }
         }
 
+        if (g.open_saves) {                            /* « Ouvrir le dossier des sauvegardes » (fenêtre Charger / Sauver) */
+            g.open_saves = 0;
+            char url[1200]; snprintf(url, sizeof url, "file://%s", pref);
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+            SDL_OpenURL(url);
+#endif
+        }
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {

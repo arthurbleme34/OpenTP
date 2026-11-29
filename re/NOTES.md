@@ -3119,3 +3119,12 @@ Restent sur FN G0→G1 (sans météo) : bonheur total +6 %, bonus de décor +7 %
   selon la graine (compteur « éjectés » d'otp_dos ; OTP_DETAIL=1 détaille chaque graine). Avec une éjection double,
   le bonheur total du remake perd environ 3 000 : une bonne part de l'écart restant vient de ce hasard.
 
+### Recherche : le dernier modèle d'un domaine peut rester introuvable (bug d'origine corrigé) — 29 novembre 2026
+0x53F13 : un domaine se termine quand B+0x64C (dépense) ≥ B+0x664 (coût = Σ recherche × 512 pour attractions et
+boutiques, × 128 pour les équipements) ; les points K+0x120 ne valent que budget / 64 (/ 16 pour les équipements)
+arrondi par défaut, et une découverte exige coût × 8 < points (strict). Les points gagnés égalent au mieux la somme des
+coûts : le dernier modèle (le plus cher : la Fontaine Centrale, recherche 61) n'est souvent jamais trouvé, puis le
+domaine se termine et ses points sont remis à 0. Simulation avec un budget constant de 16 à 3 000 : 1 128 budgets sur
+2 985 finissent sans la fontaine. Corrigé : quand un domaine 1, 2 ou 4 est fini (y compris dans une partie déjà
+sauvée, au passage mensuel suivant), ce qui reste à découvrir devient disponible, avec l'annonce habituelle.
+

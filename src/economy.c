@@ -116,6 +116,19 @@ static void news(Sim *s, int kind, int model)
     W->news_kind[W->nnews] = (int16_t)kind; W->news_model[W->nnews] = (int16_t)model; W->nnews++;
 }
 
+/* Correctif d'un bug d'origine (re/NOTES.md) : un domaine se termine quand la dépense atteint son coût total
+   (Σ recherche × 512 pour les attractions et les boutiques, × 128 pour les équipements), mais les points ne
+   valent que budget / 64 (ou / 16) arrondi par défaut et chaque découverte demande strictement plus de points
+   que son coût : le dernier modèle, le plus cher (la Fontaine Centrale pour les équipements), reste souvent
+   introuvable. Quand le domaine est fini, ce qui reste à découvrir devient disponible. */
+static void research_unlock_rest(Sim *s, int i)
+{
+    const Rules *r = s->r;
+    if (i == 1) { for (int m = 0; m < r->nride && m < MAX_RIDE_MODELS; m++) if (!W->r_avail[m]) { W->r_avail[m] = 3; W->new_item = 1; news(s, 1, m); } }
+    else if (i == 2) { for (int m = 0; m < r->nshop && m < MAX_SHOP_MODELS; m++) if (!W->s_avail[m]) { W->s_avail[m] = 3; W->new_item = 1; news(s, 2, m); } }
+    else if (i == 4) { for (int m = 0; m < r->ndecor && m < MAX_DECOR; m++) if (!W->d_avail[m]) { W->d_avail[m] = 1; news(s, 3, m); } }
+}
+
 static void research(Sim *s)
 {
     const Rules *r = s->r;
@@ -123,7 +136,7 @@ static void research(Sim *s)
     for (int i = 0; i < 6; i++) if (!P->res_done[i]) total += P->res_budget[i];
     if (total > 0) ledger(s, 18, -total);
     for (int i = 0; i < 6; i++) {                       /* l'original passe chaque domaine non fini, même sans budget */
-        if (P->res_done[i]) { s->res_next[i] = 0; continue; }
+        if (P->res_done[i]) { s->res_next[i] = 0; research_unlock_rest(s, i); continue; }   /* aussi les parties déjà finies */
         s->res_next[i] = 100000;                         /* 0xD3588 : plus petit coût vu ce mois-ci */
         P->res_spent[i] += P->res_budget[i];
         P->res_points[i] += P->res_budget[i] / (i == 0 || i == 4 ? 16 : i == 5 ? 256 : 64);
@@ -207,6 +220,7 @@ static void research(Sim *s)
         }
         if (P->res_spent[i] >= P->res_cost[i]) {
             P->res_done[i] = 1; P->res_free += P->res_budget[i]; P->res_budget[i] = 0; P->res_points[i] = 0;   /* sans son dans 0x53F13 */
+            research_unlock_rest(s, i);
         }
     }
 }

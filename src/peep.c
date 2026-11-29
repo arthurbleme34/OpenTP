@@ -243,8 +243,11 @@ int peep_mood(Sim *s, int i)
         o->last = W->clock; o->stay = 0;
         return 0;
     }
-    if (o->state == P_RIDE) {
-        if (o->calls % 8 == 0 && o->link && W->o[o->link].cls == CL_RIDE && W->o[o->link].phase != 0) {
+    /* 0x672A5 : « état 14 ET appel multiple de 8 » est une seule condition ; les 7 autres appels d'un passager (0x24F41,
+       tous les 8 tops pendant la phase 1) prennent la branche générale (voisins, saleté, faim, séjour). Le remake
+       sortait à chaque appel : passagers sans pénalité, bonheur trop haut (relevé DOS du parc de démo) */
+    if (o->state == P_RIDE && o->calls % 8 == 0) {
+        if (o->link && W->o[o->link].cls == CL_RIDE && W->o[o->link].phase != 0) {
             Obj *r = &W->o[o->link];
             o->happy = (int16_t)clamp16(o->happy + ((P->factor * W->r_excite[r->model]) >> 8) + (6 - r->delay) * 2);
         }
@@ -433,6 +436,7 @@ static void admire(Sim *s, Obj *o, const DecorModel *d)
 {
     if (d->tool == 7) {
         o->happy = (int16_t)clamp16(o->happy + (d->cost >> 4));
+        rivals_player_set_k32(s, 0x37, rivals_player_k32(s, 0x37) + (d->cost >> 4));   /* 0x277E1 : K+0x37 += prix / 16 (score « décor » des classements) */
         o->decor_t = (int16_t)(W->clock >> 7);
     } else if (d->tool == 0xF && !o->fount && d->id == 0x143) {
         o->happy = (int16_t)clamp16(o->happy + 200);
@@ -762,8 +766,9 @@ static void arrive(Sim *s, int i)
     if (o->steps != 0) return;
     for (int d = 0; d < 4; d++)
         if (tile_is_path(s, x + DX[d], y + DY[d])) {
-            o->state = P_WALK; o->steps = 0; face(s, o, d);
-            o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
+            /* 0x2223B → 0x282E7 : tourné vers l'allée, +0x14 = 256 / vitesse : il fait le pas jusqu'au centre de l'allée
+               avant de décider (le remake décidait sur place, hors allée, et passait égaré) */
+            o->state = P_WALK; face(s, o, d); o->steps = (int16_t)(256 / (o->speed ? o->speed : 16));
             return;
         }
 }

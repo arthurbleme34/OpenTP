@@ -157,15 +157,19 @@ static void import_globals(Sim *s, const DosSave *ds, FILE *log)
 /* --------------------------------------------------------------------- étape 2 : carte */
 static void import_map(Sim *s, const DosSave *ds, FILE *log)
 {
-    int n = 0;
+    int n = 0, nd = 0;
     for (int y = 0; y < MAP_H; y++)
         for (int x = 0; x < MAP_W; x++) {
             const uint8_t *t = ds->d + DS_MAP + (y * 64 + x) * 4;
             Tile *T = &W->map[y][x];
             T->type = t[2]; T->flags = t[3]; T->decor = 0; T->dmodel = 0; T->occ = 0; T->bld = 0;
             n += (t[3] & TF_DIRT) != 0;
+            /* lien de case < 0 : petit décor posé (arbre, buisson…) = son n° (+0x26 du modèle, négatif), pas un objet
+               (0x22E22 cherche le modèle dont +0x26 vaut le lien) ; le remake le garde dans dmodel (modèle + 1) */
+            int lk = s16(t, 0);
+            if (lk < 0) { for (int k = 0; k < s->r->ndecor; k++) if (s->r->decor[k].id == lk) { T->dmodel = (uint8_t)(k + 1); nd++; break; } }
         }
-    if (log) fprintf(log, "  carte : 4 096 cases (type, drapeaux), %d cases sales ; listes d'objets refaites à l'étape des objets\n", n);
+    if (log) fprintf(log, "  carte : 4 096 cases (type, drapeaux), %d cases sales, %d petits décors ; listes d'objets refaites à l'étape des objets\n", n, nd);
 }
 
 /* --------------------------------------------------------------------- objets */
@@ -337,7 +341,7 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->happy = (int16_t)s16(q, 0x54);
     o->gx = (int16_t)u8(q, 0x56); o->gy = (int16_t)u8(q, 0x57);
     o->bx = o->gx; o->by = o->gy; o->bdir = (int16_t)u8(q, 0x58);   /* 0x2641F : case et sens d'avant la boutique */
-    o->spd_saved = o->speed;
+    o->spd_saved = (o->state == P_BOAT || o->state == P_KART) ? (int16_t)u8(q, 0x58) : o->speed;   /* +0x58 : vitesse à pied pendant un tour */
     o->type = (int16_t)u8(q, 0x59); o->variant = (int16_t)u8(q, 0x5A); o->born = s32(q, 0x5B);
     o->carry = (int16_t)u8(q, 0x63); o->money = u16(q, 0x6F); o->last = s32(q, 0x75);
     o->rides = (int16_t)u8(q, 0x81); o->stay = s16(q, 0x82); o->mood = (int16_t)u8(q, 0x84);
@@ -441,7 +445,7 @@ void dos_stats_save(const DosSave *ds, DosStats *st)
     st->clock = s32(d, DS_CLOCK); st->ticks = s32(d, DS_TICKS);
     st->money = s32(J, 0x0A); st->loan = s32(J, 0x12); st->k_happy = s32(K, 0xAE); st->present = s16(K, 0x1F);
     st->year_visitors = u16(K, 0x33); st->happy_out = s32(K, 0x43); st->leavers = s32(B, 0x6BC); st->rides_out = s32(B, 0x6B8);
-    st->last_bus = u8(K, 0x47); st->penalty = s16(B, 0x6C0); st->rep = s8(K, 0x21);
+    st->last_bus = u8(K, 0x47); st->penalty = s16(B, 0x6C0); st->rep = s8(K, 0x21); st->k_decor = s32(K, 0x37);
     for (int k = 0; k < u8(B, 0x46) && k < LEDGER_LINES; k++) { int c = B[0x47 + 7 * k]; if (c < 32) st->led[c] += s32(B, 0x47 + 7 * k + 3); }
     for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) st->dirt_tiles += (d[DS_MAP + (y * 64 + x) * 4 + 3] & TF_DIRT) != 0;
     for (int i = 1; i < DS_NOBJ; i++) {
@@ -450,7 +454,7 @@ void dos_stats_save(const DosSave *ds, DosStats *st)
         case 2:
             st->peeps++; st->pst[q[0x0C] < 96 ? q[0x0C] : 95]++;
             st->peep_happy += s16(q, 0x54); st->peep_money += u16(q, 0x6F); st->peep_food += s8(q, 0x50);
-            st->peep_drink += s8(q, 0x51); st->peep_stay += s16(q, 0x82);
+            st->peep_drink += s8(q, 0x51); st->peep_stay += s16(q, 0x82); st->peep_calls += u16(q, 0xB3);
             break;
         case 4:
             if (st->nride < 32) { st->ride_obj[st->nride] = i; st->ride_carried[st->nride] = u16(q, 0x3C); st->ride_wear[st->nride] = u16(q, 0x2E); st->ride_nrides[st->nride] = u16(q, 0x3A); st->nride++; }
@@ -471,7 +475,7 @@ void dos_stats_world(Sim *s, DosStats *st)
     st->clock = W->clock; st->ticks = W->ticks; st->money = P->money; st->loan = P->loan;
     st->k_happy = rivals_player_k32(s, 0xAE); st->present = P->present; st->year_visitors = P->year_visitors;
     st->happy_out = P->happy_out; st->leavers = P->leavers; st->rides_out = P->leaver_rides;
-    st->last_bus = P->last_bus & 0xFF; st->penalty = P->penalty; st->rep = P->rep;
+    st->last_bus = P->last_bus & 0xFF; st->penalty = P->penalty; st->rep = P->rep; st->k_decor = rivals_player_k32(s, 0x37);
     for (int k = 0; k < P->nledger; k++) if (P->ledger[k].cat < 32) st->led[P->ledger[k].cat] += P->ledger[k].amount;
     if (W->bus > 0) { st->bus_x = W->o[W->bus].x & 0xFFFF; st->bus_state = W->o[W->bus].state; }
     for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) st->dirt_tiles += (W->map[y][x].flags & TF_DIRT) != 0;
@@ -480,7 +484,7 @@ void dos_stats_world(Sim *s, DosStats *st)
         switch (o->cls) {
         case CL_PEEP:
             st->peeps++; st->pst[o->state < 96 ? o->state : 95]++;
-            st->peep_happy += o->happy; st->peep_money += o->money; st->peep_food += o->food; st->peep_drink += o->drink; st->peep_stay += o->stay;
+            st->peep_happy += o->happy; st->peep_money += o->money; st->peep_food += o->food; st->peep_drink += o->drink; st->peep_stay += o->stay; st->peep_calls += o->calls & 0xFFFF;
             break;
         case CL_RIDE:
             if (st->nride < 32) { st->ride_obj[st->nride] = i; st->ride_carried[st->nride] = o->carried & 0xFFFF; st->ride_wear[st->nride] = o->wear & 0xFFFF; st->ride_nrides[st->nride] = o->nrides & 0xFFFF; st->nride++; }

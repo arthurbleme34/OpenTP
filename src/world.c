@@ -42,7 +42,7 @@ int rnd(Sim *s, int n)
 {
     /* 0x18B92 : graine 32 bits multipliée par 0xBB40E62D, tirage = (graine >> 8) & 0x7FFF */
     if (!s->w->rng) s->w->rng = 0x7FBE5;  /* 0x12452 : graine 0xD3AF4 = 0x7FBE5 au lancement */
-    s->w->rng = s->w->rng * 0xBB40E62Du;
+    s->w->rng = s->w->rng * 0xBB40E62Du; s->rnd_count++;
     return n > 0 ? (int)(((s->w->rng >> 8) & 0x7FFF) % (uint32_t)n) : 0;
 }
 

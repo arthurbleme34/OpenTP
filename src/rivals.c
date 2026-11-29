@@ -1017,6 +1017,7 @@ void rivals_year_b(Sim *s)
         I_(K, 0x27) = I_(K, 0x23); I_(K, 0x23) = 0;           /* cumuls de l'année */
         I_(K, 0x2F) = I_(K, 0x2B); I_(K, 0x2B) = 0;
         S_(K, 0x35) = S_(K, 0x33); S_(K, 0x33) = 0;
+        I_(K, 0x43) = 0; I_(K, 0x37) = 0; I_(K, 0x3F) = 0;     /* 0x7401C : remis à zéro avec les cumuls (manquaient) */
         if (P->mode == 2) {                                    /* cours annuel 0x4ADE6 */
             int32_t c = I_(K, 0x66), v = I_(K, 0x19) / 256;
             c += v > 1000 ? 1000 : v;

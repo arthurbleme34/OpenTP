@@ -37,7 +37,8 @@ typedef struct {
     int32_t carried, served, wear, dirt_tiles, leavers, happy_out, year_visitors, rides_out;
     int32_t peep_happy, peep_money, peep_food, peep_drink, peep_stay;   /* sommes sur les visiteurs */
     int32_t last_bus, penalty, rep, bus_x, bus_state;
-    int32_t led[32];             /* livre de comptes : somme par catégorie */
+    int32_t led[32];
+    int32_t k_decor, peep_calls;             /* K+0x37 : Σ des bonus de décor (0x277E1) */             /* livre de comptes : somme par catégorie */
     int32_t pst[96];             /* visiteurs par état (+0x0C) */
     int32_t stock[NSTOCK];
     int32_t ride_carried[32], ride_wear[32], ride_nrides[32], shop_served[32], ride_obj[32]; int nride, nshop;

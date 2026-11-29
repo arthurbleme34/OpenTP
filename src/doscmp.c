@@ -12,18 +12,18 @@
 
 static Game g;
 
-#define NF 27
+#define NF 29
 static const char *FN[NF] = { "horloge", "compteur 0xD3AF8", "argent J+0x0A", "prêt J+0x12", "bonheur moyen K+0xAE",
     "présents K+0x1F", "visiteurs (objets)", "employés", "attractions", "boutiques", "passagers Σ+0x3C", "ventes Σ+0x14",
     "usure Σ+0x2E", "cases sales", "partis B+0x6BC", "Σ bonheur partis K+0x43", "visiteurs de l'année K+0x33",
     "Σ tours des partis B+0x6B8", "Σ bonheur visiteurs", "Σ argent visiteurs", "Σ faim visiteurs", "Σ séjour visiteurs",
-    "dernier bus K+0x47", "pénalité du bus B+0x6C0", "réputation K+0x21", "bus : x (+6)", "bus : état" };
+    "dernier bus K+0x47", "pénalité du bus B+0x6C0", "réputation K+0x21", "bus : x (+6)", "bus : état", "bonus de décor K+0x37", "Σ appels de l'humeur +0xB3" };
 static void vec(const DosStats *s, long v[NF])
 {
     long t[NF] = { s->clock, s->ticks, s->money, s->loan, s->k_happy, s->present, s->peeps, s->staff, s->rides, s->shops,
                    s->carried, s->served, s->wear, s->dirt_tiles, s->leavers, s->happy_out, s->year_visitors, s->rides_out,
                    s->peep_happy, s->peep_money, s->peep_food, s->peep_stay,
-                   s->last_bus, s->penalty, s->rep, s->bus_x, s->bus_state };
+                   s->last_bus, s->penalty, s->rep, s->bus_x, s->bus_state, s->k_decor, s->peep_calls };
     memcpy(v, t, sizeof t);
 }
 
@@ -35,7 +35,7 @@ int main(int argc, char **argv)
     if (game_init(&g, argv[1])) { fprintf(stderr, "données introuvables\n"); return 2; }
     DosSave a, b;
     if (dos_load(&a, argv[2]) || dos_load(&b, argv[3])) { fprintf(stderr, "sauvegarde illisible (304 668 octets attendus)\n"); return 2; }
-    DosStats s0, s1, r0, rr[64];
+    DosStats s0, s1, r0, rr[64]; long draws[64]; int same[64];
     dos_stats_save(&a, &s0); dos_stats_save(&b, &s1);
     printf("Import de la 1re sauvegarde (étape %d) :\n", stage);
     dos_import(&g.sim, &a, stage, stdout);
@@ -52,8 +52,9 @@ int main(int argc, char **argv)
     for (int k = 0; k < seeds; k++) {
         if (k) { dos_import(&g.sim, &a, stage, NULL); g.w.rng ^= (uint32_t)k * 0x9E3779B9u; }
         g.paused = 0; g.screen = SCREEN_GAME;
-        long guard = 0;
+        long guard = 0; uint32_t r0 = g.sim.rnd_count;
         while (g.w.clock < s1.clock && guard++ < 200000) game_tick(&g);
+        draws[k] = g.sim.rnd_count - r0; same[k] = g.w.rng == (uint32_t)(b.d[DS_RNG] | b.d[DS_RNG + 1] << 8 | b.d[DS_RNG + 2] << 16 | (uint32_t)b.d[DS_RNG + 3] << 24);
         dos_stats_world(&g.sim, &rr[k]);
     }
     printf("\nAprès %ld tops (horloge %ld → %ld)%s :\n", (long)(s1.clock - s0.clock), (long)s0.clock, (long)s1.clock,
@@ -66,6 +67,12 @@ int main(int argc, char **argv)
         printf("  %-30s %10ld %10ld %10ld %+10ld", FN[k], v0[k], v1[k], vr[k], vr[k] - v1[k]);
         if (seeds > 1) printf("   [%ld .. %ld]%s", lo, hi, v1[k] < lo || v1[k] > hi ? "  hors plage" : "");
         printf("\n");
+    }
+    {   /* la graine est sauvée : on retrouve le nombre de tirages faits par le jeu entre les deux sauvegardes */
+        uint32_t x = (uint32_t)(a.d[DS_RNG] | a.d[DS_RNG + 1] << 8 | a.d[DS_RNG + 2] << 16 | (uint32_t)a.d[DS_RNG + 3] << 24);
+        uint32_t y = (uint32_t)(b.d[DS_RNG] | b.d[DS_RNG + 1] << 8 | b.d[DS_RNG + 2] << 16 | (uint32_t)b.d[DS_RNG + 3] << 24);
+        long n = -1; for (long k = 0; k < 50000000L; k++) { if (x == y) { n = k; break; } x *= 0xBB40E62Du; }
+        printf("  tirages du hasard : jeu %ld, remake %ld%s\n", n, draws[0], same[0] ? " (graine identique à G1)" : "");
     }
     printf("  visiteurs par état (+0x0C) :     G0  G1  remake\n");
     for (int st = 0; st < 96; st++) if (s0.pst[st] || s1.pst[st] || rr[0].pst[st]) printf("    état %-3d %22d %3d %5d\n", st, s0.pst[st], s1.pst[st], rr[0].pst[st]);

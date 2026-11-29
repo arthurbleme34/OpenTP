@@ -348,6 +348,7 @@ typedef struct Sim {
     int adv_help;                     /* 0xD661E : aide de la souris (0x149A4), lue par la règle 12 du conseiller */
     int autobus_off;                  /* 0xD7763 = 0 (Maj + B) : achat automatique du bus coupé ; 1 au lancement (0x129F1) */
     int32_t res_next[6];              /* 0xD3588 : coût de la prochaine découverte de chaque domaine (jauges de l'écran de recherche) */
+    uint32_t rnd_count;               /* tirages du hasard depuis le lancement (comparaison DOS : la graine sauvée dit combien le jeu en a fait) */
 } Sim;
 /* bruitages (SNDS0-*.TAB) */
 enum { SFX_BUTTON = 1, SFX_BUSCOME = 3, SFX_BUSAWAY = 4, SFX_DIG = 6, SFX_CASH = 16, SFX_FLUSH = 20, SFX_TRACK = 9, SFX_SICK = 13, SFX_THUNDER = 15,

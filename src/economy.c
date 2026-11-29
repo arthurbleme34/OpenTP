@@ -321,6 +321,7 @@ void econ_year(Sim *s)
        partants) l'est dans la boucle des fiches du même bloc. Le remake les gardait d'une année sur l'autre (relevé
        G0 → G1 de la comparaison DOS), ce qui faussait la pénalité du bus (0x67CD4) */
     P->leavers = 0; P->leaver_rides = 0; P->happy_out = 0;
+    rivals_player_set_k32(s, 0x37, 0); rivals_player_set_k32(s, 0x3F, 0);   /* même boucle : K+0x37 (bonus de décor), K+0x3F */
     W->wcount = 0;                                     /* 0x76ED1, fin de 0x7401C : 0xB14D1 = 0 (pas sur le chemin de la faillite) */
 }
 

@@ -3028,3 +3028,26 @@ usure 343 (353), bus identique (passagers, position, état). Restent hors plage,
 russe 4 tours au lieu de 5, rivière (aucun bateau parti), une attraction qui n'a pas démarré. À suivre : humeur
 (0x672A5) et embarquement des circuits (0x3006A, 0x41F3D).
 
+### Suite du relevé (humeur, arrivées, décor) — 29 novembre 2026
+Nouveau contrôle dans otp_dos : la graine est sauvée, donc le **nombre de tirages du hasard** fait par le jeu entre deux
+sauvegardes se retrouve en itérant le multiplicateur (0x18B92). Jeu / remake : MATT G0→G1 3 705 / 3 696, G1→GY
+564 / 554, FN G0→G1 20 261 / 20 146, G1→GY 2 313 / 2 326. Les tirages du remake se comptent par appelant
+(rnd_count dans Sim). La météo (0xB14CC, hors sauvegarde) en fait quelques-uns qu'on ne peut pas reproduire.
+
+Correspondances ajoutées : **lien de case < 0 = petit décor** (arbre…), valeur = +0x26 du modèle (0x22E22 cherche le
+modèle dont +0x26 vaut le lien) ; l'importeur le met dans dmodel (256 sur le parc de démo, 22 sur l'autre).
+Pendant un tour de bateau ou de kart, **+0x58 = vitesse à pied** (rendue en fin de tour), sinon sens d'avant.
+Artiste en spectacle : +0x4D = case visée (n° de case).
+
+Écarts corrigés :
+9. **Humeur des passagers** (0x24F41 → 0x672A5) : « état 14 et appel multiple de 8 » est une seule condition ; les
+   7 autres appels (tous les 8 tops en phase 1) prennent la branche générale (voisins, saleté, faim, séjour).
+10. **Arrivée du bus** (0x2223B → 0x282E7) : tourné vers l'allée, +0x14 = 256 / vitesse, il fait le pas avant de
+   décider ; le remake décidait sur place, hors allée, et passait égaré (état 6).
+11. **Bonus de décor** (0x277E1) : K+0x37 += prix / 16 (score « décor » des classements, 0x7401C) ; fin d'année :
+   K+0x37 et K+0x3F remis à 0 pour le joueur, K+0x43 / +0x37 / +0x3F pour les concurrents (manquaient).
+Comparaison par visiteur (même numéro d'objet, écart de bonheur entre deux sauvegardes) : la plupart des visiteurs
+ont exactement le même écart dans le remake ; les autres ont divergé (chemin, artiste rencontré).
+À suivre : sur FN G0→G1, le remake donne 50 % de bonus de décor en plus (K+0x37 : +1 959 contre +1 308) et un bonheur
+total plus haut (+16 %), alors que G1→GY et l'autre parc concordent ; rivière (0x3006A) et ventes un peu basses.
+

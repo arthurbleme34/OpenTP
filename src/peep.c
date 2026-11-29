@@ -66,13 +66,18 @@ int peep_create(Sim *s, int x, int y)
     if (!i) return 0;
     Obj *o = &W->o[i];
     econ_world_init(s);
-    int base = W->peep_base;                            /* argent de base du joueur (B+0x3E, gonflé par 0x51111) */
-    if (base > 10000) base = 10000;
-    if (base < 200) base = 0;
-    o->type = (int16_t)rnd(s, 8);                       /* 0x2845A */
-    o->speed = rnd(s, 2) ? 16 : 8;
-    o->money = base - rnd(s, 128);
-    if (o->money < 0) o->money = 0;
+    /* 0x2845A, dans l'ordre des tirages : argent (+0x6F, 16 bits) = B+0x3E − hasard(128), sans borne : il déborde si
+       B+0x3E < 128 (parc de démonstration : B+0x3E = 0, visiteurs à ~65 400) ; vitesse 8 ou 16 ; type 0..7 ; pour le
+       type 0, un tirage de plus pour le drapeau +5 & 4 (image 0x544 / 2 au retour de boutique, 0x2641F ; non gardé
+       dans le remake). Le remake bornait l'argent (200..10 000, ≥ 0) et tirait le type en premier. */
+    o->money = (uint16_t)(W->peep_base - rnd(s, 128));
+    o->speed = (int16_t)(rnd(s, 2) * 8 + 8);
+    o->type = (int16_t)rnd(s, 8);
+    if (o->type == 0) {
+        int c = P->destroyed + (((uint16_t)P->entry_price) >> 7) - P->rep / 2;
+        if (c > 0x20) c = 0x20;
+        (void)(rnd(s, 0x100) < c);
+    }
     o->happy = (int16_t)((2 - P->visitors) * 50);       /* 0x11062 : 0xD66F2 (visiteurs) */
     o->born = o->last = W->clock;
     o->last_bubble = 18;

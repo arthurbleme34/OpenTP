@@ -70,11 +70,18 @@ int main(int argc, char **argv)
     printf("  visiteurs par état (+0x0C) :     G0  G1  remake\n");
     for (int st = 0; st < 96; st++) if (s0.pst[st] || s1.pst[st] || rr[0].pst[st]) printf("    état %-3d %22d %3d %5d\n", st, s0.pst[st], s1.pst[st], rr[0].pst[st]);
     printf("  par attraction (passagers / usure / tours) :\n");
-    for (int k = 0; k < s1.nride; k++) printf("    n° %d : G0 %d / %d / %d   G1 %d / %d / %d   remake %d / %d / %d\n", k,
+    for (int k = 0; k < s1.nride; k++) printf("    objet %3d (mode %2d) : G0 %d / %d / %d   G1 %d / %d / %d   remake %d / %d / %d%s\n", s1.ride_obj[k], g.rules.ride[g.w.o[s1.ride_obj[k]].model].mode,
         s0.ride_carried[k], s0.ride_wear[k], s0.ride_nrides[k], s1.ride_carried[k], s1.ride_wear[k], s1.ride_nrides[k],
-        rr[0].ride_carried[k], rr[0].ride_wear[k], rr[0].ride_nrides[k]);
+        rr[0].ride_carried[k], rr[0].ride_wear[k], rr[0].ride_nrides[k],
+        s1.ride_carried[k] != rr[0].ride_carried[k] || s1.ride_nrides[k] != rr[0].ride_nrides[k] ? "   ≠" : "");
     printf("  ventes par boutique :");
     for (int k = 0; k < s1.nshop; k++) printf("  G0 %d G1 %d remake %d ;", s0.shop_served[k], s1.shop_served[k], rr[0].shop_served[k]);
+    printf("  livre de comptes, mouvements par catégorie depuis G0 (G1 / remake) :\n");
+    for (int c = 0; c < 32; c++) {
+        long dd = (long)s1.led[c] - s0.led[c], dr = (long)rr[0].led[c] - s0.led[c];
+        if (dd || dr) printf("    catégorie %2d : %9ld %9ld%s\n", c, dd, dr, dd != dr ? "   ≠" : "");
+    }
+    printf("  (comparable seulement si le livre n'a pas été remis à zéro ni décalé entre les deux)\n");
     printf("\n  stocks :");
     for (int k = 0; k < NSTOCK; k++) printf("  %d→%d/%d", s0.stock[k], s1.stock[k], rr[0].stock[k]);
     printf("\n");

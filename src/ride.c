@@ -269,7 +269,8 @@ static void ride_depart(Sim *s, int i)
     r->nrides++;
     r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
     if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
-    r->ftick = 0; r->timer = r->ride_time; r->loops = 0; r->show_idx = 0;
+    r->ftick = (int16_t)(s->r->ride[r->model].mode == 30 ? 0 : r->delay);   /* 0x31ED3 : +0x14 = délai (1re image après délai + 1 tops) */
+    r->timer = r->ride_time; r->loops = 0; r->show_idx = 0;
     if (!ride_accident(s, i)) r->phase = 1;     /* 0x31ED3 : 0x65F71, sinon phase 1 */
     const RideModel *m = &s->r->ride[r->model];
     if (m->mode == 30) {        /* spectacle : suite d'animations 0xB8C60[R+0x59 × 8 + R+0x36] jouée en R+0x89 ;
@@ -477,6 +478,11 @@ void ride_tick(Sim *s, int i)
                Le remake ne libérait jamais la place : les suivants faisaient demi-tour sur l'attraction et s'y coinçaient. */
             Obj *h = &W->o[r->head];
             if (!(h->cls == CL_PEEP && h->link == i && (h->state == P_QWAIT || h->state == P_DIRECT))) { r->head = 0; r->waiting = 0; }
+        } else if (m->mode == 30) {            /* 0x30803 : un spectacle ne paie sa construction qu'avec du public (à bord), */
+            if (r->next) {                     /* pas vide comme une attraction classique (0x2FB85) ; relevé DOS du parc de démo */
+                if (r->owed && W->clock - r->built >= 1000) ride_pay_owed(s, r, 0);
+                if (--r->depart <= 0) ride_depart(s, i);
+            }
         } else if (r->aboard == 0) {
             if (r->owed && W->clock - r->built >= 1000) ride_pay_owed(s, r, 0);
         } else if (--r->depart <= 0) ride_depart(s, i);
@@ -492,7 +498,7 @@ void ride_tick(Sim *s, int i)
         }
         int16_t keep = r->frame;                /* le numéro avance en R+0x89 ; les gradins (R+10) ne bougent pas */
         r->frame = r->show_frame;
-        int end = r->show_frame && anim_step(s, r, r->delay * 2 > 0 ? r->delay * 2 : 1);
+        int end = r->show_frame && anim_step(s, r, r->delay + 1);   /* 0x30803 : +0x14 rechargé à +0x13 (pas × 2), image quand il passe sous 1 */
         r->show_frame = r->frame; r->frame = keep;
         if (end || !r->show_frame) {
             int a = 0;
@@ -510,7 +516,7 @@ void ride_tick(Sim *s, int i)
         return;
     }
     if (r->timer > 0) r->timer--;
-    int every = r->delay * 2 > 0 ? r->delay * 2 : 1;
+    int every = r->delay * 2 + 1;              /* 0x2FB85 : +0x14 rechargé à 2 × délai, image quand l'ancienne valeur est < 1 : 2 × délai + 1 tops */
     int end = anim_step(s, r, every);
     if (r->ftick == 0 && r->timer > 0) ride_accident(s, i);   /* 0x2FB85 : à chaque image tant que la durée court */
     if (end && (r->phase == 6 || r->phase == 7)) {   /* animation spéciale de l'accident (+0x5F), puis la marche / l'arrêt */

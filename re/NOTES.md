@@ -3001,3 +3001,30 @@ Approché ou non importé (à reprendre si un écart apparaît) : champs propres
 Pour aller plus loin : des sauvegardes plus rapprochées (quelques centaines de tops) et un parc avec circuit,
 gardes et artistes.
 
+### Parc de démonstration (FN.G0 → FN.G1, 884 tops ; FN.G1 → FN.GY, 106 tops) — 29 novembre 2026
+22 attractions (dont 2 montagnes russes, rivière, karts, 4 spectacles), 15 boutiques, 29 employés. Ajouts à
+l'importeur : pièces de voie (classe 0x12 : +0x0C forme, +0x16 type de voie, +0x44 forme dessinée, +0x79 hauteur,
++0x85 station, +0x61 tête de looping, +0x90 / +0x80 / +0x7A looping, +5 & 4 pièce fixe), voitures (classe 0x0E autre
+que le bus : +0x0E vitesse, +0x13 accélération, +0x45 tête, +0x61 suivante, +0x47 passager, +0x7A..+0x7E looping),
+bus = objet n° B+0x2BE (les voitures sont aussi de classe 0x0E). Station : +0x12 = côté 0..3 (le remake garde côté + 1),
+entrée = +0x49 (objet 6 sur la station, il doit passer devant l'emprise sur la carte) ; l'objet 0x1C est le dessin de
+la station (aucun traitement dans 0x21681), sans équivalent. Minuterie +0x36 négative = durée écoulée (remake : 0).
+Chaînes du bus refaites depuis l'objet bus (+0x47 arrivants, +0x45 partants).
+
+Écarts corrigés dans le remake :
+6. **Création d'un visiteur** (0x2845A) : argent = B+0x3E − hasard(128) sur 16 bits, sans borne (le parc de démo a
+   B+0x3E = 0 : visiteurs à ~65 400, Σ argent des visiteurs juste maintenant) ; ordre des tirages argent, vitesse,
+   type, puis un tirage de plus pour le type 0 (drapeau +5 & 4, image 0x544 / 2 au retour de boutique, non gardé).
+   Le remake bornait l'argent (200..10 000) et tirait le type d'abord.
+7. **Cadence des images** : +0x14 est un compte à rebours, l'image avance quand l'ancienne valeur est < 1 : attraction
+   classique tous les 2 × délai + 1 tops (0x2FB85), spectacle délai + 1 (0x30803, rechargé à +0x13 et pas × 2) ; au
+   départ +0x14 = délai (0x31ED3). Le remake avançait tous les 2 × délai (spectacles compris).
+8. **Spectacle** (0x30803) : la construction (+0x38) n'est payée qu'avec du public à bord ou à l'embarquement ; le
+   remake payait aussi le spectacle vide (−33 000 de trop sur le relevé).
+
+Relevé après corrections : argent 486 147 (DOS 486 587), K+0xAE 298 (306), présents 151 (150), passagers 148 (151),
+usure 343 (353), bus identique (passagers, position, état). Restent hors plage, de peu : Σ bonheur des visiteurs
+(+8 % sur le parc de démo, −0,5 % sur l'autre), Σ faim, visiteurs de l'année + 1 ; par attraction : 1re montagne
+russe 4 tours au lieu de 5, rivière (aucun bateau parti), une attraction qui n'a pas démarré. À suivre : humeur
+(0x672A5) et embarquement des circuits (0x3006A, 0x41F3D).
+

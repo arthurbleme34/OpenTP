@@ -64,9 +64,10 @@ void message(Sim *s, const char *fmt, ...)
 int obj_tx(const Obj *o) { return o->x >> 8; }
 int obj_ty(const Obj *o) { return o->y >> 8; }
 
-int obj_new(Sim *s, int cls)
+int obj_new(Sim *s, int cls) { return obj_new_from(s, cls, 1); }
+int obj_new_from(Sim *s, int cls, int first)
 {
-    for (int i = 1; i < MAX_OBJ; i++) {   /* l'objet 0 sert de « aucun », comme dans MAIN.EXE */
+    for (int i = first < 1 ? 1 : first; i < MAX_OBJ; i++) {   /* l'objet 0 sert de « aucun », comme dans MAIN.EXE */
         Obj *o = &s->w->o[i];
         if (o->cls != CL_FREE) continue;
         memset(o, 0, sizeof *o);
@@ -505,7 +506,7 @@ static void bus_tick(Sim *s)
    ou un rail (propriétés & 0x4A) : la première voisine en herbe (type < 4) sans objet devient la
    bordure 0xB7E12[y % 5] (108) ; si aucune, la première voisine sans propriété ni objet de type 108
    ou 109 gagne 1 (la bordure fleurie pousse jusqu'à 110). Aucune repousse de l'herbe tondue n'a été
-   trouvée dans le code. */
+   trouvée dans le code. Un petit décor (lien de case négatif, dmodel) compte comme un objet : la bordure ne pousse pas dessous. */
 static void grow_grass(Sim *s)
 {
     int pos = rnd(s, 0x8000) % 0x1000, x = pos % 64, y = pos / 64;
@@ -514,13 +515,13 @@ static void grow_grass(Sim *s)
         int nx = x + DX[d], ny = y + DY[d];
         if (!in_map(nx, ny)) continue;
         Tile *t = &s->w->map[ny][nx];
-        if (t->type < 4 && !t->occ && !t->bld) { t->type = s->r->border[ny % 5]; t->decor = 0; return; }
+        if (t->type < 4 && !t->occ && !t->bld && !t->dmodel) { t->type = s->r->border[ny % 5]; t->decor = 0; return; }
     }
     for (int d = 0; d < 4; d++) {
         int nx = x + DX[d], ny = y + DY[d];
         if (!in_map(nx, ny)) continue;
         Tile *t = &s->w->map[ny][nx];
-        if (s->r->props[t->type] == 0 && !t->occ && !t->bld && (t->type == 108 || t->type == 109)) { t->type++; return; }
+        if (s->r->props[t->type] == 0 && !t->occ && !t->bld && !t->dmodel && (t->type == 108 || t->type == 109)) { t->type++; return; }
     }
 }
 
@@ -535,8 +536,8 @@ void world_tick(Sim *s)
     if (w->clock % 64 == 0 && w->clock > 24000) { intruders_spawn(s); negot_check(s); weather_tick(s); }
     if (w->clock % 64 == 32) mech_sanity(s);
     advisor_tick(s);                     /* 0x5CBDB : appelé à chaque image de jeu (0x11E93 / 0x14225) */
-    if (w->clock % MONTH == 0) econ_month(s);
-    if (w->clock % YEAR == 0) econ_year(s);
+    if (w->clock % YEAR == 0) econ_year(s);     /* 0x12B1F : 0x7401C d'abord (livre remis à zéro, prix et intérêts de */
+    if (w->clock % MONTH == 0) econ_month(s);   /* la nouvelle année), puis les comptes du mois ; le remake faisait l'inverse */
     grow_grass(s);
     peep_epilogue_reset(s);
     for (int i = 1; i < MAX_OBJ; i++) {
@@ -552,7 +553,15 @@ void world_tick(Sim *s)
         case CL_SHOP: shop_tick(s, i); break;
         case CL_STAFF: staff_tick(s, i); break;
         case CL_INTRUDER: intruder_tick(s, i); break;
-        case CL_FX: if (anim_step(s, &w->o[i], 3)) obj_free(s, i); break;
+        case CL_FX: {                                    /* 0x665AE : une image par tic, 6 tics (+0x5F monte à 3, puis redescend) */
+            Obj *o = &w->o[i];                           /* l'original finit par 0x28752 : le débris compte comme un visiteur qui part
+                                                            (présents − 1, partants + 1 à chaque explosion) : bug d'origine corrigé */
+            o->frame = (int16_t)anim_next(s->anim, o->frame);
+            o->sub += o->variant ? -1 : 1;
+            if (o->sub >= 4) { o->variant = 1; o->sub = 2; }
+            else if (o->sub <= 0) obj_free(s, i);
+            break;
+        }
         case CL_BARRIER: w->o[i].frame = (int16_t)anim_next(s->anim, w->o[i].frame); break;   /* 0x1F8F8 : image suivante à chaque dessin */
         default: break;
         }

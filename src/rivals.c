@@ -58,7 +58,7 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
     int32_t u4 = 0;                                            /* arrivées */
     if (!(I_(K, 0x8A) < 2 || 799 < S_(K, 0x1F))) {
         int32_t att = (I_(K, 0x105) >> 1) + I_(K, 0x8A);
-        int32_t u9 = (S_(K, 0x1D) - ((S_(K, 0x04) * att) >> 7)) * (C_(K, 0x21) + B_(K, 0x48));
+        int32_t u9 = (U_(K, 0x1D) - ((S_(K, 0x04) * att) >> 7)) * (C_(K, 0x21) + B_(K, 0x48));
         int32_t l24 = (att * S_(K, 0x04)) >> 7;
         int32_t dd = (int32_t)(((uint32_t)(u9 >> 15) << 16) | ((uint32_t)u9 & 0xFFFF));   /* DX:AX */
         u4 = (B_(K, 0x48) + C_(K, 0x21)) - dv(dd, l24);
@@ -82,8 +82,8 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
     }
     S_(K, 0x1F) += (int16_t)s5;
     S_(K, 0x1F) -= (int16_t)l34;
-    I_(J, 10) += S_(K, 0x1D) * s5;
-    I_(K, 0x23) += s5 * S_(K, 0x1D);
+    I_(J, 10) += U_(K, 0x1D) * s5;
+    I_(K, 0x23) += s5 * U_(K, 0x1D);
 
     if (0 < S_(K, 0x1F)) {
         int32_t N = S_(K, 0x1F);
@@ -106,13 +106,13 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
             int32_t acc = 0, l3c = 0;
             for (int u = nb; 0 < u; u--) {
                 int32_t t = N * (12000 - I_(K, 0xBE)) / 12000;
-                acc += l3c < 1 ? t : t / l3c;
+                acc = (int16_t)acc + (l3c < 1 ? t : t / l3c);
                 l3c += 4 - (nb ? B_(K, 0x82) / nb : 0);
             }
             /* la formule d'origine lit les prix de la nourriture (0xF2 / 0xF4) dans les deux passes */
             int32_t w = ((int32_t)((uint32_t)I_(K, 0xB6) >> 4) + I_(K, 0xAE) / 4 + (S_(K, 0xEE) + S_(K, 0xF0)) * 0x80 + nb * 0x40
-                         + (S_(K, 0xB2) + S_(K, 0xB4)) * -0x40) - S_(K, 0xF2) / 2 - (dv(S_(K, 0xF2) * 100, S_(K, 0xF4)) - 0x7D);
-            int32_t L = (int16_t)(acc * w / 1024);
+                         + (S_(K, 0xB2) + S_(K, 0xB4)) * -0x40) - U_(K, 0xF2) / 2 - (dv(U_(K, 0xF2) * 100, U_(K, 0xF4)) - 0x7D);
+            int32_t L = (int16_t)((int16_t)acc * w / 1024);
             if (cap * S_(K, lim) < L) L = (int16_t)(S_(K, lim) * cap);
             else if (N * 2 < L) L = (int16_t)(N * 2);
             else if (L < 0) L = 0;
@@ -121,9 +121,9 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
             S_(K, 0xB2) = (int16_t)(((N - L) * S_(K, 0xB2) + (S_(K, 0xB2) + S_(K, pa) * 4) * L) / N);
             S_(K, 0xB4) = (int16_t)(((N - L) * S_(K, 0xB4) + (S_(K, pb) * 4 + S_(K, 0xB4)) * L) / N);
             I_(K, 0xB6) = (int32_t)((uint32_t)(L * (I_(K, 0xB6) - U_(K, pr)) + (N - L) * I_(K, 0xB6)) / (uint32_t)N);
-            I_(J, 10) += L * (S_(K, pr) - S_(K, pc));
-            I_(K, 0x2B) += (S_(K, pr) - S_(K, pc)) * L;
-            int32_t q = dv(S_(K, pr) * 100, S_(K, pc)) - 0x7D;
+            I_(J, 10) += L * (U_(K, pr) - U_(K, pc));
+            I_(K, 0x2B) += (U_(K, pr) - U_(K, pc)) * L;
+            int32_t q = dv(U_(K, pr) * 100, U_(K, pc)) - 0x7D;
             I_(K, 0xAA) = (N - L) * I_(K, 0xAE) + ((I_(K, 0xAE) + S_(K, 0xB2) + S_(K, 0xB4)) - q / 4) * L;
             I_(K, 0xAE) = I_(K, 0xAA) / N;
             if (pass) l2c = L; else l28 = L;
@@ -150,28 +150,30 @@ static void rival_visitors(Sim *s, uint8_t *K, uint8_t *J)
         }
         if (s5 && B_(K, 0xE7)) {                               /* boutiques de souvenirs (ballons…) */
             int32_t l30 = s5 * B_(K, 0xE7);
-            l30 = l30 * ((int32_t)((uint32_t)I_(K, 0xB6) >> 3) + I_(K, 0xAE) + dv(S_(K, 0xE8) * 100, S_(K, 0xEA)) * 4 - 500) / 512;
+            l30 = l30 * ((int32_t)((uint32_t)I_(K, 0xB6) >> 3) + I_(K, 0xAE) + dv(U_(K, 0xE8) * 100, U_(K, 0xEA)) * 4 - 500) / 512;
+            l30 = (int16_t)l30;                                /* tronqué à 16 bits dans 0x7085C (argent moyen « négatif » : aucune vente) */
             if (B_(K, 0xE7) * s5 < l30) l30 = s5 * B_(K, 0xE7);
             else if (l30 < 0) l30 = 0;
             I_(K, 0xB6) = (int32_t)((uint32_t)(I_(K, 0xB6) * (N - l30) + (I_(K, 0xB6) - U_(K, 0xE8)) * l30) / (uint32_t)N);
-            I_(J, 10) += (S_(K, 0xE8) - S_(K, 0xEA)) * l30;
-            I_(K, 0x2B) += (S_(K, 0xE8) - S_(K, 0xEA)) * l30;
+            I_(J, 10) += (U_(K, 0xE8) - U_(K, 0xEA)) * l30;
+            I_(K, 0x2B) += (U_(K, 0xE8) - U_(K, 0xEA)) * l30;
         }
         if (s5 && B_(K, 0x104)) {                              /* stands de jeux (gains, 0x10B % de chance) */
             int32_t l18 = s5 * B_(K, 0x104);
-            l18 = l18 * (I_(K, 0xAE) / 8 + (int32_t)((uint32_t)I_(K, 0xB6) >> 4) + S_(K, 0x10E) * -2 + B_(K, 0x10B) * 0x20 - 0x140
-                         + (S_(K, 0x10C) >> 2) + S_(K, 0x109) * 8) / 512;
+            l18 = l18 * (I_(K, 0xAE) / 8 + (int32_t)((uint32_t)I_(K, 0xB6) >> 4) + U_(K, 0x10E) * -2 + B_(K, 0x10B) * 0x20 - 0x140
+                         + (U_(K, 0x10C) >> 2) + S_(K, 0x109) * 8) / 512;
+            l18 = (int16_t)l18;
             if (s5 * B_(K, 0x104) < l18) l18 = s5 * B_(K, 0x104);
             else if (l18 < 0) l18 = 0;
             int win = 0, b2 = B_(K, 0x10B);
             for (int k = 0; k < l18; k++) if (rnd(s, 0x80) < (b2 << 7) / 100) win++;
-            I_(K, 0xAA) = I_(K, 0xAE) * (N - win) + win * ((S_(K, 0x10C) >> 2) + I_(K, 0xAE));
+            I_(K, 0xAA) = I_(K, 0xAE) * (N - win) + win * ((U_(K, 0x10C) >> 2) + I_(K, 0xAE));
             I_(K, 0xAE) = I_(K, 0xAA) / N;
             I_(K, 0xB6) = (int32_t)((uint32_t)((U_(K, 0x10C) + I_(K, 0xB6)) * win + I_(K, 0xB6) * (win + (N - l18)) + (I_(K, 0xB6) - U_(K, 0x10E)) * l18) / (uint32_t)N);
-            int32_t paid = win * S_(K, 0x10C);
+            int32_t paid = win * U_(K, 0x10C);
             I_(K, 0x3F) += paid;
-            I_(J, 10) += S_(K, 0x10E) * l18 - paid;
-            I_(K, 0x2B) += S_(K, 0x10E) * l18 - paid;
+            I_(J, 10) += U_(K, 0x10E) * l18 - paid;
+            I_(K, 0x2B) += U_(K, 0x10E) * l18 - paid;
         }
         if (B_(K, 0x82)) {                                     /* attractions */
             int n = B_(K, 0x82), k = 0;
@@ -451,7 +453,7 @@ static void rival_month(Sim *s, uint8_t *J)
                     l1c = -1;
                     for (int k = 1; k < 7; k++) {
                         int32_t v = I_(J, 10) * T10(s, 0xBE138, J, AB) / 1024;
-                        if ((uint32_t)X32(s, 0xBDD92 + (k - 1) * 0x27) < (uint32_t)v && v < X32(s, 0xBDD92 + k * 0x27)) l1c = k;
+                        if ((uint32_t)X32(s, 0xBDD92 + (k - 1) * 0x27) < (uint32_t)v && (uint32_t)v < (uint32_t)X32(s, 0xBDD92 + k * 0x27)) l1c = k;   /* non signé des deux côtés : rien à crédit */
                     }
                     if (l1c != -1) {
                         int32_t v = (c27 / 2 + 1) * X32(s, 0xBDD92 + l1c * 0x27) * X8(s, 0xBE219 + B_(J, 0x1B) + B_(J, 0x1C) * 5)
@@ -541,11 +543,11 @@ static void rival_month(Sim *s, uint8_t *J)
 static void park_common(Sim *s, uint8_t *J, uint8_t *K)
 {
     B_(J, 0xA1) = 'D'; B_(J, 0xA2) = 7;
-    B_(K, 0x14E) = 0xFF; B_(K, 0xA8) = 0xFF; B_(K, 0x152) = 0xFF;
-    U_(K, 0x3E) = 0; S_(K, 0xAE) = 0; S_(K, 0xB0) = 0; S_(K, 0xD6) = 0; S_(K, 0xD8) = 0; S_(K, 0xCE) = 0; S_(K, 0xD2) = 0;
+    B_(K, 0xA7) = 0xFF; B_(K, 0xA8) = 0xFF; B_(K, 0xA9) = 0xFF;   /* vérifié octet par octet sur le vrai jeu (création de 1999) */
+    U_(K, 0x1F) = 0; S_(K, 0xAE) = 0; S_(K, 0xB0) = 0; S_(K, 0xD6) = 0; S_(K, 0xD8) = 0; S_(K, 0xCE) = 0; S_(K, 0xD2) = 0;
     int n = 0;
     for (int t = 0; t < s->r->nstaff; t++) {                  /* salaires de départ (types de personnel 0xD35C0) */
-        int init = s->r->staff[t].init, w = s->r->staff[t].salary;
+        int init = s->r->staff[t].init, w = P->wage[t] ? P->wage[t] : s->r->staff[t].salary;   /* 0xD35C0 vivante : salaires négociés compris */
         if (init < 8) { if (init == 2) { I_(K, 0xD6) += w; n++; } }
         else if (init < 9) S_(K, 0xCE) = (int16_t)w;
         else if (init == 0x16) S_(K, 0xD2) = (int16_t)w;
@@ -555,10 +557,10 @@ static void park_common(Sim *s, uint8_t *J, uint8_t *K)
     B_(J, 0x9D) = B_(J, 0x1B);
     I_(K, 0x66) = 10000; I_(K, 0x6A) = 10000; I_(K, 0x6E) = 10001; I_(K, 0x72) = 9999;   /* actions : 10 à 10 000 */
     S_(K, 0x62) = 10; S_(K, 0x60) = 10; S_(K, 0x5C) = 0; S_(K, 0x5E) = 0;
-    B_(K, 0x1E) = 0xFF; I_(K, 0x10) = -1;
+    B_(K, 0x0F) = 0xFF; I_(K, 0x10) = -1;
     I_(K, 0xC6) = 0; S_(K, 0xCA) = 100; I_(K, 0xE1) = 0; S_(K, 0xE5) = 100;
-    B_(K, 0x92) = 0; B_(K, 0x4A) = 0; B_(K, 0x48) = (uint8_t)X8(s, 0xB78CC); B_(K, 0x9A) = 0; B_(K, 0x4E) = 0;
-    U_(K, 0x96) = (uint16_t)X16(s, 0xB7930);
+    B_(K, 0x49) = 0; B_(K, 0x4A) = 0; B_(K, 0x48) = (uint8_t)X8(s, 0xB78CC); B_(K, 0x4D) = 0; B_(K, 0x4E) = 0;
+    U_(K, 0x4B) = (uint16_t)X16(s, 0xB7930);
     for (int k = 0; k < NPLAYERS; k++) S_(J, 0xA3 + U_(JP(k), 2) * 2) = 0;
 }
 
@@ -615,7 +617,7 @@ void rivals_sync_in(Sim *s)
     I_(J, 10) = P->money; I_(J, 0x12) = P->loan;
     C_(K, 0x21) = (int8_t)P->rep; C_(K, 0x22) = (int8_t)P->rep_prev;
     U_(K, 0x33) = (uint16_t)(P->year_visitors > 65535 ? 65535 : P->year_visitors);
-    B_(K, 0x51) = 0x14; I_(K, 0x19) = P->value;
+    B_(K, 0x51) = (uint8_t)P->bus_avg; I_(K, 0x19) = P->value;
     S_(K, 0x62) = P->shares_total; S_(K, 0x60) = P->shares_avail;
     I_(K, 0x66) = P->share_price; I_(K, 0x6A) = P->share_prev;
     if (S_(K, 0x5E) + S_(K, 0x5C) + S_(K, 0x60) != S_(K, 0x62)) S_(K, 0x5E) = (int16_t)(S_(K, 0x62) - S_(K, 0x60) - S_(K, 0x5C));
@@ -811,7 +813,8 @@ void rivals_tick(Sim *s)
         S_(J, 0x33)++;
         if (S_(J, 0x33) != S_(J, 0x2E)) continue;
         S_(J, 0x33) = 0;
-        if (B_(J, 0) == 1 || B_(J, 0) == 6) continue;        /* joueur humain : traité par le jeu lui-même */
+        if (i == 0) { econ_stats(s); rivals_sync_in(s); continue; }   /* joueur humain : 0x68E34 */
+        if (B_(J, 0) == 1 || B_(J, 0) == 6) continue;
         rival_month(s, J);
     }
     if (1999 < W->clock && P->mode == 2) rival_trade(s, (W->clock % 1000) % 25);
@@ -847,7 +850,7 @@ int32_t rivals_year_a(Sim *s)                                 /* 0x729D8 */
                 int32_t d = h < tot / 2 ? h * I_(O, 10) / (tot << 5) : h * I_(O, 10) / (tot << 4);
                 if (30000 < d) d = 30000;
                 if (B_(J, 0) == 1 || B_(J, 0) == 6) { if (i == 0) got += d; } else I_(J, 10) += d;
-                if (B_(O, 0) == 1 || B_(O, 0) == 6) { if (k == 0) paid += d; } else I_(O, 10) -= d;
+                if (B_(O, 0) == 1 || B_(O, 0) == 6) { if (U_(J, 2) == 0) paid += d; } else I_(O, 10) -= d;   /* comme l'original : 0x729D8 teste la fiche qui REÇOIT, donc le joueur ne verse jamais rien (vérifié : −0 au 1er janvier) */
             }
             worth += h * I_(KP(op), 0x66);
         }
@@ -1011,16 +1014,44 @@ void rivals_year_b(Sim *s)
         if (add != n0) { create_parks(s); message(s, "De nouveaux parcs concurrents ont ouvert leurs portes."); }
     }
     rankings(s);
+    if (P->aw_prize) ledger(s, 15, P->aw_prize);               /* après les classements : le prix n'y compte pas */
+    int years = (int)(W->clock / 12000);
+    for (int i = 1; i < NPLAYERS; i++) {
+        uint8_t *J = JP(i);
+        if (!B_(J, 0)) continue;
+        uint8_t *K = Kof(s, J);
+        I_(K, 0x27) = I_(K, 0x23); I_(K, 0x23) = 0;           /* cumuls de l'année */
+        I_(K, 0x2F) = I_(K, 0x2B); I_(K, 0x2B) = 0;
+        S_(K, 0x35) = S_(K, 0x33); S_(K, 0x33) = 0;
+        I_(K, 0x43) = 0; I_(K, 0x37) = 0; I_(K, 0x3F) = 0;     /* 0x7401C : remis à zéro avec les cumuls (manquaient) */
+        if (years) {                                           /* 0x768BA : le décor des concurrents grandit avec les années */
+            S_(K, 0x7C) = (int16_t)(S_(K, 0x7C) + rnd(s, years * 4));
+            S_(K, 0x7E) = (int16_t)(S_(K, 0x7E) + rnd(s, years) / 2);
+        }
+    }
+    rivals_sync_out(s);
+}
+
+/* fin de 0x729D8 : intérêts des concurrents 0xD668E (second tirage, juste après la conjoncture) et indice des salaires K+0xCA */
+void rivals_conj(Sim *s)
+{
+    RV->conj2 = (int16_t)((P->econ_idx + 2 + rnd(s, 0x10000) % 2) * 0x80 / 12);
     for (int i = 1; i < NPLAYERS; i++) {
         uint8_t *J = JP(i);
         if (!B_(J, 0)) continue;
         uint8_t *K = Kof(s, J);
         S_(K, 0xCA) = (int16_t)(S_(K, 0xCA) - P->econ_idx * 100 / 128);
-        I_(K, 0x27) = I_(K, 0x23); I_(K, 0x23) = 0;           /* cumuls de l'année */
-        I_(K, 0x2F) = I_(K, 0x2B); I_(K, 0x2B) = 0;
-        S_(K, 0x35) = S_(K, 0x33); S_(K, 0x33) = 0;
-        I_(K, 0x43) = 0; I_(K, 0x37) = 0; I_(K, 0x3F) = 0;     /* 0x7401C : remis à zéro avec les cumuls (manquaient) */
-        if (P->mode == 2) {                                    /* cours annuel 0x4ADE6 */
+    }
+}
+
+void rivals_year_c(Sim *s)
+{
+    rivals_sync_in(s);
+    for (int i = 1; i < NPLAYERS; i++) {
+        uint8_t *J = JP(i);
+        if (!B_(J, 0)) continue;
+        uint8_t *K = Kof(s, J);
+        {                                                      /* cours annuel 0x4ADE6 */
             int32_t c = I_(K, 0x66), v = I_(K, 0x19) / 256;
             c += v > 1000 ? 1000 : v;
             c += 128 * C_(K, 0x21) + 256 * (C_(K, 0x21) - C_(K, 0x22));
@@ -1034,9 +1065,11 @@ void rivals_year_b(Sim *s)
             while (c > 15000 && S_(K, 0x62) < 26000) { c /= 2; S_(K, 0x62) *= 2; S_(K, 0x60) *= 2; rivals_split(s, U_(J, 2)); }
             if (c > 15000) c = 15000;
             I_(K, 0x6A) = I_(K, 0x66); I_(K, 0x66) = c;
+            {   int32_t cap = c * (U_(K, 0x62) / 10);           /* record bas K+0x72 et haut K+0x6E (cours × actions / 10) */
+                if (cap < I_(K, 0x72)) I_(K, 0x72) = cap;
+                if (I_(K, 0x6E) < cap) I_(K, 0x6E) = cap; }
         }
     }
-    RV->conj2 = (int16_t)((P->econ_idx + 2 + rnd(s, 0x10000) % 2) * 0x80 / 12);
     rivals_sync_out(s);
 }
 
@@ -1122,8 +1155,7 @@ int32_t rivals_awards(Sim *s)
         else P->aw[4] = 5;
     }
     P->aw_prize = prize; P->aw_year = (int16_t)y;
-    if (prize) ledger(s, 15, prize);
-    return prize;
+    return prize;                                                                     /* versé après les classements (rivals_year_b) */
 }
 
 /* ======================================================= vente du parc aux enchères (0x7C36D, 0x7B73E) */
@@ -1191,7 +1223,7 @@ void rivals_inflation(Sim *s)
         int c = (int8_t)B_(J, 5) < 0 ? 0 : B_(J, 5); if (c >= 32) c = 0;
         uint16_t infl = (uint16_t)W->c_infl[c];
         if (!B_(J, 0x221)) {
-            if (i == 0) { for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (s->r->props[W->map[y][x].type]) cnt++; }
+            if (i == 0) { for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++) if (s->r->props[W->map[y][x].type]) cnt++; }   /* l'original lit 64 cases de trop (0x4100 octets) : impôt faussé de 0 à 1,5 %, pas repris */
             else if (B_(J, 0) != 1) { uint8_t *K = Kof(s, J); cnt = (int16_t)((B_(K, 0xE0) + B_(K, 0x82)) * 0x20); }
             int32_t tax = (int32_t)cnt * (uint16_t)W->c_tax[c] / 100;
             int exempt = c < s->r->ncountry ? s->r->country[c].taxfree : 3;

@@ -540,7 +540,7 @@ static void walk_decide(Sim *s, int i)
         }
         /* case ordinaire : décor posé (lien négatif) ; sens unique qui revient vers nous = sortie interdite */
         if (!(t->flags & TF_ONEWAY)) {
-            if (t->dmodel && (W->clock >> 7) != o->decor_t) admire(s, o, &s->r->decor[t->dmodel - 1]);
+            if (t->dmodel && !t->occ && (W->clock >> 7) != o->decor_t) admire(s, o, &s->r->decor[t->dmodel - 1]);
         } else if (((d + 2) & 3) == (t->flags >> 6)) forbid |= 1 << d;
     }
     /* sorties de la case (0xB4990[forme]), moins les interdites si possible ; suite imposée 0xB533A ou tirage */
@@ -724,8 +724,9 @@ static void queue_wait(Sim *s, int i)
     if (W->ticks % 24) return;
     Obj *r = &W->o[o->link];
     if (r->cls != CL_RIDE || r->open != 1 || W->clock - o->since > 6000) {
-        if (r->cls == CL_RIDE && r->head == i) { r->head = 0; r->waiting = 0; }
-        o->state = P_QADV;
+        if (r->cls == CL_RIDE) { r->head = 0; r->waiting = 0; }   /* 0x24DFE : même s'il n'est pas le premier */
+        o->state = P_QADV; peep_set_walk_anim(s, o);
+        peep_mood(s, i); needs(s, i, 1);                 /* puis humeur et besoins, comme les autres fois */
         return;
     }
     if (r->head != i) {                  /* garde-fou du remake : personne devant moi (maillon perdu) → j'avance */

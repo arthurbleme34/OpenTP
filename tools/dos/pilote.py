@@ -49,3 +49,6 @@ def charge(d,slot=0,nom='test'):
     tape(d,nom); d.key(K['enter']); d.run(1500); d.key(K['f2']); d.run(1500)
     for i in range(10): d.c('w8 %x 1'%(DB+0xd43f6+i))
     d.c('abs 0.515 %f'%((0x9a+slot*16+8)/400)); d.run(100); d.click()
+def injecte(d,n):
+    d.c('inject '+(n if n.startswith('/') else os.path.expanduser('~/mnt/OpenTP/dos_saves/'+n))); d.c('trace %s/x.trc 1'%H); os.remove(H+'/x.trc')
+def horloge(d): return d.rd(DB+0xd3afc)[0]

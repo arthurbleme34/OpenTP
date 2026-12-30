@@ -253,6 +253,20 @@ static void shift_hist(Sim *s, int depth)
         for (int k = 0; k < 9; k++) { memmove(&P->ghist[k][sc][0], &P->ghist[k][sc][1], sizeof(int32_t) * 11); P->ghist[k][sc][11] = gv[k]; }
 }
 
+/* 0x68E34, partie « parc du joueur » : appelé par 0x6EE22 quand le compteur J+0x33 de la fiche 0 atteint J+0x2E
+   (une fois tous les 1 000 tops, mais à la phase de la partie, pas forcément à la fin du mois) */
+void econ_stats(Sim *s)
+{   /* 0x68E34 : capacité moyenne du bus sur l'année (P+0x51), mois m = (horloge % 12 000) / 1 000 */
+    int m = (W->clock % 12000) / 1000;
+    P->bus_avg = (int16_t)((m * P->bus_avg + (P->bus_cap & 0xFF)) / (m + 1));
+    /* K+0xAE = Σ bonheur (+0x54) des visiteurs dont +0x4F ≠ −1, / présents (K+0x1F) : le visage de la barre du bas
+       (0xB93BC) en dépend ; le remake ne le posait pas (visage toujours « moyen »). +0x4F vaut −1 avant le portail
+       et après le départ (0x22E22, 0x28752) : c'est in_park du remake (qui ne vaut jamais −1) */
+    long hs = 0;
+    for (int i = 1; i < MAX_OBJ; i++) if (W->o[i].cls == CL_PEEP && W->o[i].in_park) hs += W->o[i].happy;
+    rivals_player_set_k32(s, 0xAE, P->present > 0 ? (int32_t)(hs / P->present) : 0);
+}
+
 void econ_month(Sim *s)
 {
     int end_year = W->clock % YEAR == 0;
@@ -263,16 +277,6 @@ void econ_month(Sim *s)
     int32_t interest; int cat;
     if (P->money >= 1) { interest = -(P->loan * t / 10000) / 12; cat = 7; }
     else { interest = -(P->loan * t / 10000) / 12 + (int32_t)((int64_t)P->money * 2 * t / 120000); cat = 8; }
-    {   /* 0x68E34 : capacité moyenne du bus sur l'année (P+0x51), mois m = (horloge % 12 000) / 1 000 */
-        int m = (W->clock % 12000) / 1000;
-        P->bus_avg = (int16_t)((m * P->bus_avg + (P->bus_cap & 0xFF)) / (m + 1));
-        /* K+0xAE = Σ bonheur (+0x54) des visiteurs dont +0x4F ≠ −1, / présents (K+0x1F) : le visage de la barre du bas
-           (0xB93BC) en dépend ; le remake ne le posait pas (visage toujours « moyen »). +0x4F vaut −1 avant le portail
-           et après le départ (0x22E22, 0x28752) : c'est in_park du remake (qui ne vaut jamais −1) */
-        long hs = 0;
-        for (int i = 1; i < MAX_OBJ; i++) if (W->o[i].cls == CL_PEEP && W->o[i].in_park) hs += W->o[i].happy;
-        rivals_player_set_k32(s, 0xAE, P->present > 0 ? (int32_t)(hs / P->present) : 0);
-    }
     int32_t wages = 0;
     for (int i = 1; i < MAX_OBJ; i++) if (W->o[i].cls == CL_STAFF) wages += P->wage[W->o[i].type];
     ledger(s, 5, P->m_entries);                        /* pour mémoire */
@@ -311,6 +315,7 @@ void econ_year(Sim *s)
     /* conjoncture 0xD668C = Σ prêts / 400 000 + 3 − hasard(6), min 1 ; P+0xCA −= indice × 100 / 128 (0x729D8) */
     P->econ_idx = (int16_t)(loans / 400000 + 3 - rnd(s, 6));
     if (P->econ_idx < 1) P->econ_idx = 1;
+    rivals_conj(s);                                    /* 0x729D8, fin : 0xD668E (second tirage) et P+0xCA de chaque parc */
     P->wage_idx = (int16_t)(P->wage_idx - P->econ_idx * 100 / 128);
     rivals_inflation(s);                               /* 0x51111 : impôts locaux, inflation, dérive des pays */
     rivals_awards(s);                                  /* 0x76FA3 : récompenses (après 0x729D8) */
@@ -319,7 +324,7 @@ void econ_year(Sim *s)
         int c = P->share_price, v = value / 256;
         c += v > 1000 ? 1000 : v;
         c += 128 * P->rep + 256 * (P->rep - P->rep_prev);
-        int a = 16 * (P->year_visitors - 8 * 20); a = a < -2000 ? -2000 : a > 1000 ? 1000 : a; c += a;
+        int a = 16 * (P->year_visitors - 8 * (P->bus_avg & 0xFF)); a = a < -2000 ? -2000 : a > 1000 ? 1000 : a; c += a;
         int b = (P->money - P->loan) / 256; b = b < -2000 ? -2000 : b > 1000 ? 1000 : b; c += b;
         c += 4 * (128 - rnd(s, 256));
         int ir = 800 - (s->r->ncountry ? econ_interest(s, P->country % s->r->ncountry) : country(s)->interest); c += (ir < -800 ? -800 : ir) / 2;
@@ -328,6 +333,7 @@ void econ_year(Sim *s)
         while (c > 15000 && P->shares_total < 26000) { c /= 2; P->shares_total *= 2; P->shares_avail *= 2; rivals_split(s, 0); }
         if (c > 15000) c = 15000;
         P->share_prev = P->share_price; P->share_price = c;
+        rivals_year_c(s);                              /* 0x4ADE6 : cours des concurrents, après celui du joueur (fiche 0) */
     }
     int y = W->clock / YEAR;
     if (P->mode != 2) {                                /* 0x7401C : hors Business, les attractions (table 0xCCEF2, +0x88)

@@ -374,6 +374,7 @@ int  in_map(int x, int y);
 Tile *tile_at(Sim *s, int x, int y);
 int  props_at(Sim *s, int x, int y);
 int  obj_new(Sim *s, int cls);
+int obj_new_from(Sim *s, int cls, int first);
 void obj_free(Sim *s, int i);
 void obj_place(Sim *s, int i);
 void obj_unplace(Sim *s, int i);
@@ -445,6 +446,8 @@ int32_t rivals_settle_sale(Sim *s, int winner, int32_t paid);                   
 void rivals_init(Sim *s, int count, int force);   /* nouvelle partie : fiches 0xBA840, joueur humain créé */
 void rivals_tick(Sim *s);                         /* 0x12B1F : 0x6EE22 chaque tick, 0x49B5B après 2 000 (Business) */
 int32_t rivals_year_a(Sim *s);                    /* 0x729D8 : valeur, dividendes, faillites ; renvoie Σ prêts */
+void rivals_conj(Sim *s); void rivals_year_c(Sim *s);
+void econ_stats(Sim *s);
 void rivals_year_b(Sim *s);                       /* cumuls, cours (0x4ADE6), arrivée de concurrents (0x7401C) */
 int  rivals_buy(Sim *s, int player);              /* le joueur humain achète / vend une action (0x4A571 / 0x4AAF1) */
 int  rivals_sell(Sim *s, int player);

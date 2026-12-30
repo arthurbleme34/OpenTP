@@ -3172,3 +3172,33 @@ Import : panneaux (objet 0x14 état 8), image de service, toilettes, coincés, v
 Gardé corrigé (bug d'origine) : +0x45 (voiture d'un passager) n'est jamais effacé après le tour ; au tour de montagnes
    russes suivant, le jeu ne lui donne pas de voiture : il n'est pas dessiné et ne gagne pas le bonheur de la voie.
 
+
+### Suite : fin d'année, fins de mois, concurrents, explosions — 30 décembre 2026
+`otp_tic` compare aussi le parc, les 25 fiches de concurrents (octet par octet), les pays, les modèles et la carte
+(lignes PARC ; OTP_CARTE=1 : chaque case). `tools/dos/cas.py` force un cas (attractions usées, grève).
+**Résultat** : 1er janvier 2001 du parc FN (24 concurrents) et 1er janvier 1998 du parc MATT, deux fins de mois, parc de démo,
+explosions en série : identiques au jeu, sauf les points « gardé corrigé » ci-dessous.
+
+30. **1er janvier** (0x12B1F) : la fin d'année 0x7401C passe AVANT les comptes du mois ; le remake faisait l'inverse. Le prix
+   gagné (0x76FA3) est versé après les classements, donc n'y compte pas. Ordre des tirages : 0xD668C, 0xD668E, pays,
+   créations, décor des concurrents, cours (joueur d'abord).
+31. **Décor des concurrents** (0x768BA) : +0x7C += hasard(4 × années), +0x7E += hasard(années) / 2 : il manquait.
+32. **Création d'un concurrent** (0x6E7E6) : décalages en mots lus comme des octets ; l'achat prévu (+0x0F) valait 0 au lieu
+   de −1 : un nouveau concurrent n'embauchait personne. +0x4B (entrepôt), +0xA7..+0xA9 corrigés ; salaires de la table vivante.
+33. **Ventes des concurrents** (0x7085C) : quantités tronquées à 16 bits, prix non signés. **Montagnes russes** (0x6EE22) :
+   comparaison non signée ; un concurrent endetté prévoyait d'en acheter une. Records du cours +0x6E / +0x72 à la fin d'année.
+34. **Bus moyen** (0x68E34, K+0x51) : relevé à la phase du compteur J+0x33, et à chaque pose ou démolition d'attraction (avec
+   l'accueil du prix +0x2C0) ; le cours de l'action du joueur s'en sert (le remake prenait toujours 20).
+35. **Dividendes** (0x729D8) : le joueur n'en verse jamais (le test porte sur la fiche qui reçoit). Comme l'original.
+36. **Bordure fleurie** (0x12B1F, fin) et **petits arbres** : la bordure effaçait les arbres au bord des allées ; une case avec un
+   lien négatif est occupée. **Admirer un décor** (0x22E22) : seulement si aucun visiteur n'est sur la case.
+37. **Deuxième exemplaire d'une attraction** (0x2EBB7 / 0x31748) : l'attrait ajouté est divisé par le nombre d'exemplaires, elle
+   comprise (la 2e vaut la moitié) ; le remake la comptait en entier.
+38. **Démolition et explosion** : les cases redeviennent herbe haute (0) ; la case de file devant l'entrée part aussi ; les
+   visiteurs en file ne sont pas touchés, chacun s'en aperçoit à son tour (0x24DFE) ; les panneaux oublient l'objet démoli
+   (le remake gardait une cible périmée, reprise ensuite par un autre objet) et partent s'ils n'ont plus de cible.
+   Débris (0x664F1 / 0x665AE) : 6 tics, fiche prise après celle de l'attraction.
+Import : nombre de concurrents (0xD66F0, et non la force 0xD66F6), pays occupés, comptes du mois et graphiques, débris, arbre
+sous un visiteur, point du tour du mécanicien (emplacements vides du modèle).
+Gardé corrigé (bugs d'origine) : un débris qui disparaît compte comme un visiteur qui part (0x28752 : présents − 1 à chaque
+explosion) ; l'impôt local lit 64 cases après la carte ; livre plein, une ligne écrite hors du tableau (solde de départ ajusté).

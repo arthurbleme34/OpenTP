@@ -569,7 +569,7 @@ int place_queue(Sim *s, int x, int y)
 
 static void remove_queue(Sim *s, int x, int y)
 {
-    clear_tile(s, x, y, 1);
+    clear_tile(s, x, y, 0);
     for (int d = 0; d < 4; d++) {
         int nx = x + DX[d], ny = y + DY[d];
         if (!(props_at(s, nx, ny) & TP_QUEUE) || !in_map(nx, ny)) continue;
@@ -591,6 +591,7 @@ int ride_fits(Sim *s, int model, int ax, int ay)
     return m->ntiles > 0;
 }
 
+static void park_recount(Sim *s);
 static int auto_doors(Sim *s, int ri);
 static void fixed_exit(Sim *s, int ri);
 
@@ -665,9 +666,10 @@ int place_ride(Sim *s, int model, int ax, int ay)
     if (m->mode == 4 && P->riv_len < len) P->riv_len = (uint16_t)len;          /* 0x2EBB7 : B+0x648, record gardé (jamais remis à zéro) */
     if (m->mode == 0x1C && P->kart_len < len) P->kart_len = (uint16_t)len;      /* B+0x64A */
     P->nrides++;
-    P->excite_sum += W->r_count[model] ? W->r_excite[model] / W->r_count[model] : W->r_excite[model];
+    W->r_count[model]++;                                  /* 0x2EBB7 : la nouvelle attraction est déjà dans le compte */
+    P->excite_sum += W->r_excite[model] / W->r_count[model];   /* la 2e du même modèle apporte la moitié, la 3e le tiers… */
     P->seats_sum += W->r_seats[model];
-    W->r_count[model]++;
+    park_recount(s);
     P->build_spend[0] += cost;
     if (m->mode == 30 && m->stage_anim) r->stage_frame = (int16_t)anim_first(s->anim, m->stage_anim);   /* 0x2EBB7 : R+0x87 */
     if (track) {                                       /* entrée = objet 6 sur la station (+0x30), sortie = case 0xB7A45 */
@@ -1076,6 +1078,25 @@ void fire_staff(Sim *s, int i)
 
 /* ------------------------------------------------------------- démolition */
 
+/* 0x31748 / shops : les panneaux oublient l'objet démoli (à sa place : attraction 0, boutique 1) ; sans aucune cible, ils partent */
+static void signs_forget(Sim *s, int i, int slot)
+{
+    for (int k = 1; k < MAX_OBJ; k++) {
+        Obj *q = &W->o[k];
+        if (q->cls != CL_SIGN || q->sign_tgt[slot] != i) continue;
+        q->sign_tgt[slot] = 0;
+        if (q->sign_tgt[0] || q->sign_tgt[1] || q->sign_tgt[2]) continue;
+        Tile *t = tile_at(s, q->ax, q->ay); if (t) t->flags &= (uint8_t)~TF_SIGN;
+        obj_free(s, k);
+    }
+}
+/* 0x68E34 puis 0x6804A : relevés du parc et accueil du prix d'entrée, refaits à chaque pose et démolition d'attraction */
+static void park_recount(Sim *s)
+{
+    econ_stats(s);
+    if (P->bus_cap > 0) P->price_pct = (int16_t)(econ_gate_appeal(s) * 100 / P->bus_cap);
+}
+
 void demolish(Sim *s, int i)
 {
     Obj *o = &W->o[i];
@@ -1086,15 +1107,16 @@ void demolish(Sim *s, int i)
         ride_evacuate(s, i);
         for (int k = 1; k < MAX_OBJ; k++) {
             Obj *q = &W->o[k];
-            if (q->cls == CL_PEEP && q->link == i && (q->state == P_QWAIT || q->state == P_QWALK || q->state == P_QADV || q->state == P_DIRECT)) {
+            if (q->cls == CL_PEEP && q->link == i && q->state == P_DIRECT) {   /* la file n'est pas touchée (0x31748 ne parcourt pas les visiteurs) : chacun s'en aperçoit à son tour */
                 q->state = P_LOST; q->follower = 0; q->link = 0; q->gx = (int16_t)obj_tx(q); q->gy = (int16_t)obj_ty(q); q->steps = 0;
             }
             if (q->cls == CL_STAFF && q->link && (q->link == o->door || q->link == i)) q->link = 0;
             if (q->cls == CL_PEEP && q->link == i && (q->state == P_BOAT || q->state == P_KART)) q->link = 0;   /* plus de station à rejoindre */
         }
-        if (W->r_count[o->model]) W->r_count[o->model]--;
+        signs_forget(s, i, 0);
         P->nrides--;
-        P->excite_sum -= W->r_count[o->model] ? W->r_excite[o->model] / W->r_count[o->model] : W->r_excite[o->model];
+        P->excite_sum -= W->r_count[o->model] ? W->r_excite[o->model] / W->r_count[o->model] : W->r_excite[o->model];   /* 0x31748 : attraction comprise dans le compte */
+        if (W->r_count[o->model]) W->r_count[o->model]--;
         if (P->excite_sum < 0) P->excite_sum = 0;
         P->seats_sum -= W->r_seats[o->model];
         for (int k = 0; k < m->ntiles; k++) {
@@ -1103,35 +1125,38 @@ void demolish(Sim *s, int i)
                 nq = W->o[q].tnext;
                 if (W->o[q].cls == CL_BARRIER) obj_free(s, q);
             }
-            clear_tile(s, x, y, 1);
+            clear_tile(s, x, y, 0);
         }
         if (o->exitdoor && in_map(o->bx, o->by) && W->map[o->by][o->bx].type >= 159 && W->map[o->by][o->bx].type <= 162)
             W->map[o->by][o->bx].type = 0;                  /* 0x31748 : case +0x73 qui est un escalier (forme & 0x20) → 0 */
         if (m->mode == 4 || m->mode == 6 || m->mode == 28) {
-            if (o->exitdoor) clear_tile(s, o->bx, o->by, 1);
+            if (o->exitdoor) clear_tile(s, o->bx, o->by, 0);
             if (m->mode == 6 && m->lang == 0xDB) mono_demolish(s, i);   /* 0x31748 → 0x44BB8 : seule cette station quitte la ligne */
             else if (m->mode == 6) coaster_close(s, i);    /* passagers rendus, voitures retirées */
             for (int k = 1; k < MAX_OBJ; k++)
                 if ((W->o[k].cls == CL_CAR || W->o[k].cls == CL_TRACK) && W->o[k].link == i) obj_free(s, k);
-            if (o->door) { obj_free(s, o->door); o->door = 0; }
         }
+        for (int k = 1; k < MAX_OBJ; k++) if (W->o[k].cls == CL_STDRAW && W->o[k].link == i) obj_free(s, k);   /* partie DOS importée */
         if (o->door) {
             Obj *d = &W->o[o->door];
             int x = d->ax, y = d->ay;
-            clear_tile(s, x, y, 1);
+            for (int k = 0; k < 4; k++)                     /* 0x31748 → 0x205D7 : la case de file devant l'entrée part aussi */
+                if ((props_at(s, x + DX[k], y + DY[k]) & TP_QUEUE) && in_map(x + DX[k], y + DY[k]) && !(W->map[y + DY[k]][x + DX[k]].flags & TF_FORBID)) remove_queue(s, x + DX[k], y + DY[k]);
+            clear_tile(s, x, y, 0);
             obj_free(s, o->door);
             refresh_around(s, x, y);
         }
         if (W->placing == i) { W->placing = 0; W->place_step = 0; }
     } else if (o->cls == CL_SHOP) {
         const ShopModel *m = &s->r->shop[o->model];
+        signs_forget(s, i, 1);
         if (m->gives & 8) P->games_sum -= m->appeal / (W->s_count[o->model] ? W->s_count[o->model] : 1);
         if (W->s_count[o->model]) W->s_count[o->model]--;
-        for (int k = 0; k < m->ntiles; k++) clear_tile(s, o->ax + m->tdx[k], o->ay + m->tdy[k], 1);
+        for (int k = 0; k < m->ntiles; k++) clear_tile(s, o->ax + m->tdx[k], o->ay + m->tdy[k], 0);
     } else if (o->cls == CL_TOILET) {
-        clear_tile(s, o->ax, o->ay, 1);
+        clear_tile(s, o->ax, o->ay, 0);
         if (o->state == 4)
-            for (int k = 0; k < 6; k++) clear_tile(s, o->ax + s->r->fount_dx[k], o->ay + s->r->fount_dy[k], 1);
+            for (int k = 0; k < 6; k++) clear_tile(s, o->ax + s->r->fount_dx[k], o->ay + s->r->fount_dy[k], 0);
         else if (P->ntoilets > 0) P->ntoilets--;
         obj_free(s, i);
         return;
@@ -1139,7 +1164,9 @@ void demolish(Sim *s, int i)
     /* coût encore dû : simplement retiré de l'engagé (remboursement total avant la fin du chantier) */
     if (o->owed) { P->committed -= o->owed * 100; o->owed = 0; }
     else if (age < 10) P->build_spend[0] -= o->cost * s->r->depreciation[age] / 100;
+    int ride = o->cls == CL_RIDE;
     obj_free(s, i);
+    if (ride) park_recount(s);
 }
 
 /* Panneau (0x2B62F) : sur une allée (propriété 2) ; un objet 0x14 en état 8 et le drapeau 0x10
@@ -1218,7 +1245,7 @@ int bulldoze(Sim *s, int x, int y)
             int sh = s->r->shape[t->type], ex = sh < 18 ? s->r->qexits[sh] : 0;
             if (ex == 5 || ex == 10) { t->type = (uint8_t)(ex == 5 ? 0x90 : 0x91); refresh_around(s, x, y); sfx(s, SFX_DIG); return 1; }
         }
-        clear_tile(s, x, y, 1); refresh_around(s, x, y); return 1;
+        clear_tile(s, x, y, 0); refresh_around(s, x, y); return 1;
     }
     return 0;
 }

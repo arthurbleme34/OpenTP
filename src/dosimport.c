@@ -66,10 +66,11 @@ static void import_globals(Sim *s, const DosSave *ds, FILE *log)
     for (int k = 0; k < NPLAYERS; k++) if (d[DS_J + k * DS_JSZ]) W->riv.created++;
     W->riv.buyer = (int16_t)u8(dB(ds), 0x637); W->riv.buyer_pct = (int16_t)u8(dB(ds), 0x63C); W->riv.last_buy = s32(dB(ds), 0x67C);
     W->clock = s32(d, DS_CLOCK); W->ticks = s32(d, DS_TICKS); W->rng = (uint32_t)s32(d, DS_RNG);
-    /* 0xD6690.. : formulaire de la partie (0xD66F1 mode, 0xD66F2 visiteurs, 0xD66F5 niveau, 0xD66F6 / 0xD66F7
+    /* 0xD6690.. : formulaire de la partie (0xD66F1 mode, 0xD66F2 visiteurs, 0xD66F5 niveau, 0xD66F0 nombre et 0xD66F6 force des
        concurrents), pays déjà eus 0xD66F8, argent de départ 0xD6718 */
     p->mode = (int16_t)u8(N, 0x61); p->visitors = (int16_t)u8(N, 0x62); p->difficulty = (int16_t)u8(N, 0x65);
-    p->rivals = (int16_t)u8(N, 0x66); p->rival_force = (int16_t)u8(N, 0x67);
+    p->rivals = 0; for (int k = 0; k < 4; k++) if (s->r->tab[0xB7F88 - 0xB0000 + k] == u8(N, 0x60)) p->rivals = (int16_t)k;   /* nombre → rang dans la table */
+    p->rival_force = (int16_t)u8(N, 0x66);
     memcpy(p->owned, N + 0x68, sizeof p->owned); W->start_bal = s32(N, 0x88); p->nparks = (int16_t)u8(N, 0x8C);
     /* J : argent +0x0A, prêt +0x12, engagé +0x0E (paiements différés, 0x21681), pays +5 (0x1A2CA) */
     p->money = s32(J, 0x0A); p->loan = s32(J, 0x12); p->committed = s32(J, 0x0E); p->country = (int16_t)s8(J, 5);
@@ -101,6 +102,18 @@ static void import_globals(Sim *s, const DosSave *ds, FILE *log)
     }
     /* B */
     W->peep_base = (int16_t)s16(B, 0x3E); p->led_open = s32(B, 0x42);
+    /* comptes du mois et graphiques (0x12B1F) : J+0x16 argent du mois passé, J+0xD5 bénéfice ; B+0x48E recettes, +0x522
+       dépenses, +0x2D2 entrées, +0x366 boutiques, +0x3FA salaires, chacun suivi de 3 séries (mois, an, 4 ans) de 12 */
+    p->prev_money = s32(J, 0x16); p->profit = s32(J, 0xD5);
+    p->m_income = s32(B, 0x48E); p->m_expense = s32(B, 0x522); p->m_entries = s32(B, 0x2D2); p->m_shops = s32(B, 0x366); p->m_wages = s32(B, 0x3FA);
+    for (int sc = 0; sc < 3; sc++) for (int m = 0; m < 12; m++) {
+        int o = sc * 48 + m * 4, o1 = sc * 12 + m;
+        int32_t v[9] = { s32(J, 0xDD + o), s32(B, 0x492 + o), s32(B, 0x526 + o), u8(B, 0x5EF + o1), s32(J, 0x16D + o),
+                         s32(B, 0x2D6 + o), s32(B, 0x36A + o), s32(B, 0x3FE + o), u8(J, 0x1FD + o1) };
+        static const int H[6] = { 1, 2, 5, 6, 7, 0 };
+        for (int k = 0; k < 9; k++) p->ghist[k][sc][m] = v[k];
+        for (int k = 0; k < 6; k++) p->hist[k][sc][m] = v[H[k]];
+    }
     /* livre de comptes (0x78943) : B+0x46 nombre de lignes, puis 7 octets par ligne en B+0x47 (catégorie, jour, mois, montant) */
     p->nledger = (int16_t)u8(B, 0x46); if (p->nledger > LEDGER_LINES) p->nledger = LEDGER_LINES;
     for (int k = 0; k < p->nledger; k++) {
@@ -146,6 +159,7 @@ static void import_globals(Sim *s, const DosSave *ds, FILE *log)
     for (int c = 0; c < 25 && c < 32; c++) {
         const uint8_t *a = d + DS_COUNTRY + 28 * c;
         W->c_infl[c] = (int16_t)u16(a, 9); W->c_int[c] = (int16_t)u16(a, 0xB); W->c_tax[c] = (int16_t)u16(a, 0xF);
+        W->riv.owner[c] = (int8_t)a[0x1A];                     /* 0xB7B52 : parc installé dans le pays */
     }
     W->econ_init = 1;
     W->weather = 0; W->wind = 0; W->wcount = 0; W->wstart = 0;
@@ -166,7 +180,8 @@ static void import_map(Sim *s, const DosSave *ds, FILE *log)
             n += (t[3] & TF_DIRT) != 0;
             /* lien de case < 0 : petit décor posé (arbre, buisson…) = son n° (+0x26 du modèle, négatif), pas un objet
                (0x22E22 cherche le modèle dont +0x26 vaut le lien) ; le remake le garde dans dmodel (modèle + 1) */
-            int lk = s16(t, 0);
+            int lk = s16(t, 0);                                 /* un visiteur dans l'herbe se met devant l'arbre : le décor est au bout de la liste */
+            for (int g = 0; lk > 0 && lk < DS_NOBJ && g < DS_NOBJ; g++) lk = s16(dobj(ds, lk), 2);
             if (lk < 0) { for (int k = 0; k < s->r->ndecor; k++) if (s->r->decor[k].id == lk) { T->dmodel = (uint8_t)(k + 1); nd++; break; } }
         }
     if (log) fprintf(log, "  carte : 4 096 cases (type, drapeaux), %d cases sales, %d petits décors ; listes d'objets refaites à l'étape des objets\n", n, nd);
@@ -336,7 +351,13 @@ static void import_staff(Sim *s, const DosSave *ds, int i, FILE *log)
     if (cat == SC_MECHANIC) {
         /* +0x16 = guichet visé, +0x20 = point du tour, +0x58 = état d'ouverture gardé, +5 & 2 = en route (staff.c) */
         o->link = (int16_t)(link > 0 && link < DS_NOBJ && (dobj(ds, link)[4] == 6 || dobj(ds, link)[4] == 28) ? u16(dobj(ds, link), 0x16) : 0);
-        o->rt_i = (int16_t)s32(q, 0x20); o->rt_j = (int16_t)u8(q, 0x58); o->rt_x = (q[5] & 2) != 0;
+        /* +0x20 compte les 22 emplacements du modèle, vides compris (3 et 7 du simulateur 3 × 3) ; le remake les saute */
+        int pt = s32(q, 0x20), np = 0, g38 = u16(q, 0x16), at = g38 > 0 && g38 < DS_NOBJ ? u16(dobj(ds, g38), 0x16) : 0;
+        if (at > 0 && at < DS_NOBJ && dobj(ds, at)[4] == 4) {
+            const uint8_t *md = ds->d + DS_RIDES + u16(dobj(ds, at), 0x16);
+            for (int k = 0; k < pt && k < 22; k++) np += u16(md, 0x60 + 2 * k) != 0;
+        } else np = pt;
+        o->rt_i = (int16_t)np; o->rt_j = (int16_t)u8(q, 0x58); o->rt_x = (q[5] & 2) != 0;
         o->since = 0;
     } else o->link = (int16_t)link;
     int cand[2] = { s->r->staff[o->type].walk + (o->dir & 3), s->r->staff[o->type].idle }, a = anim_of(s, o->frame, cand, 2);
@@ -422,9 +443,13 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
         else if (cls == 8) { import_staff(s, ds, i, log); n++; }
         else if (cls == 14 && i == u16(B, 0x2BE)) { if (stage >= 4) { import_bus(s, ds, i); n++; } }   /* n° du bus : B+0x2BE */
         else if (cls == 14) { import_building(s, ds, i, log); n++; }
+        else if (cls == 2 && u8(dobj(ds, i), 0x0C) == 72) {   /* débris d'explosion (0x664F1) : un « visiteur » d'état 0x48, CL_FX dans le remake */
+            const uint8_t *q = dobj(ds, i); Obj *o = &W->o[i];
+            memset(o, 0, sizeof *o); common(o, q); o->cls = CL_FX; o->steps = (int16_t)s16(q, 0x14); o->anim = 0x496 / 2; o->tile = -1; o->sub = (int16_t)s16(q, 0x5F); o->variant = (int16_t)u8(q, 0xC4);
+        }
         else if (cls == 2 && stage >= 4) { import_peep(s, ds, i); n++; }
         else if (cls == 28 && u16(dobj(ds, u16(dobj(ds, i), 0x16)), 0x49) != i) {   /* dessin de station : garde sa place, pour que les nouveaux objets reçoivent les mêmes numéros que dans le jeu */
-            memset(&W->o[i], 0, sizeof W->o[i]); W->o[i].cls = CL_STDRAW; W->o[i].tile = -1;
+            memset(&W->o[i], 0, sizeof W->o[i]); W->o[i].cls = CL_STDRAW; W->o[i].tile = -1; W->o[i].link = (int16_t)u16(dobj(ds, i), 0x16);
         }
         else if (cls == 28 && log && u16(dobj(ds, u16(dobj(ds, i), 0x16)), 0x49) != i) fprintf(log, "    objet %d : 0x1C (dessin de la station %d, sans équivalent dans le remake) ignoré\n", i, u16(dobj(ds, i), 0x16));
         else if (cls && cls != 2 && log) fprintf(log, "    objet %d : classe %d non importée\n", i, cls);

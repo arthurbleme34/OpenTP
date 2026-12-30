@@ -108,8 +108,9 @@ void ride_evacuate(Sim *s, int ri)
 static void ride_wreck(Sim *s, int ri)
 {
     Obj *r = &W->o[ri];
-    int fx = obj_new(s, CL_FX);                              /* 0x664F1 : débris (0x496/2), une rangée plus haut pour une attraction */
-    if (fx) { W->o[fx].x = r->x; W->o[fx].y = r->y - 256; obj_place(s, fx); obj_set_anim(s, &W->o[fx], 0x496 / 2); }
+    int fx = obj_new_from(s, CL_FX, ri);                     /* 0x664F1 : débris (0x496/2), une rangée plus haut pour une attraction ;
+                                                                première fiche libre APRÈS l'attraction : il joue encore ce tic */
+    if (fx) { W->o[fx].state = 72; W->o[fx].x = r->x; W->o[fx].y = r->y - 256; obj_place(s, fx); obj_set_anim(s, &W->o[fx], 0x496 / 2); }
     int model = r->model, at = obj_ty(r) * 64 + obj_tx(r) - s->r->ride[model].obj_off;   /* B8(+9) × 0x40 + B8(+7) − (+0x2A) */
     message(s, "Une attraction a explosé : elle était trop usée");
     demolish(s, ri);
@@ -425,8 +426,8 @@ void peep_track(Sim *s, int p)
         if (!t || !(R->props[t->type] & TP_RAIL)) {
             /* il percute : propriétés de la case ≠ 0, ou un autre objet sur sa case (+2 = suivant dans la liste de la case) */
             if (!t || R->props[t->type] != 0 || o->tnext) {
-                int fx = obj_new(s, CL_FX);                 /* 0x664F1 : débris (animation 0x496/2) */
-                if (fx) { W->o[fx].x = o->x; W->o[fx].y = o->y; obj_place(s, fx); obj_set_anim(s, &W->o[fx], 0x496 / 2); }
+                int fx = obj_new_from(s, CL_FX, p);         /* 0x664F1 : débris (animation 0x496/2) */
+                if (fx) { W->o[fx].state = 72; W->o[fx].x = o->x; W->o[fx].y = o->y; obj_place(s, fx); obj_set_anim(s, &W->o[fx], 0x496 / 2); }
                 int nx = o->tnext;
                 for (int d = 0; d < 4; d++) {              /* 0xB4928[1..4] : 1er visiteur de chaque case voisine (0x204B9) */
                     Tile *nt = tile_at(s, x + DX[d], y + DY[d]);

@@ -14,7 +14,8 @@
 
 enum { SZ = 304668 };
 typedef struct { int obj; uint32_t seed; int r0; } OSeed;
-typedef struct { uint8_t s[SZ], x[64]; OSeed o[1300]; int no; uint32_t r[4000]; int nr; int ok; } Tic;
+typedef struct { int n; uint32_t a, v; } Poke;                       /* valeur écrite par le pilote après l'état du tic ('P') */
+typedef struct { Poke p[64]; int np; uint8_t s[SZ], x[64]; OSeed o[1300]; int no; uint32_t r[4000]; int nr; int ok; } Tic;
 static Tic TA, TB; static int next_c = -1;
 static Game g; static World wsim;
 
@@ -23,12 +24,14 @@ static int lit(FILE *f, Tic *t)
     if (next_c < 0) next_c = fgetc(f);
     if (next_c != 'S') return 0;
     if (fread(t->s, 1, SZ, f) != SZ || fread(t->x, 1, 64, f) != 64) return 0;
-    t->no = t->nr = 0;
+    t->no = t->nr = t->np = 0;
     for (;;) {
         int c = next_c = fgetc(f);
         if (c == 'O') { uint8_t b[6]; if (fread(b, 1, 6, f) != 6) return 0;
             if (t->no < 1300) t->o[t->no++] = (OSeed){ b[0] | b[1] << 8, (uint32_t)(b[2] | b[3] << 8 | b[4] << 16) | (uint32_t)b[5] << 24, t->nr }; }
         else if (c == 'R') { uint8_t b[4]; if (fread(b, 1, 4, f) != 4) return 0; if (t->nr < 4000) t->r[t->nr++] = (uint32_t)(b[0] | b[1] << 8 | b[2] << 16) | (uint32_t)b[3] << 24; }
+        else if (c == 'P') { uint8_t b[9]; if (fread(b, 1, 9, f) != 9) return 0;
+            if (t->np < 64) t->p[t->np++] = (Poke){ b[0], (uint32_t)(b[1] | b[2] << 8 | b[3] << 16) | (uint32_t)b[4] << 24, (uint32_t)(b[5] | b[6] << 8 | b[7] << 16) | (uint32_t)b[8] << 24 }; }
         else if (c == 'E') continue;
         else break;
     }
@@ -87,7 +90,7 @@ static void globals(const World *r, const World *d)
         for (int k = 0; k < 0x250; k++) if (r->riv.K[p][k] != d->riv.K[p][k] && !kn[k]++) snprintf(kx[k], sizeof kx[0], "c%d parc %d jeu %d remake %d", r->clock, p, d->riv.K[p][k], r->riv.K[p][k]);
     }
     for (int y = 0; y < MAP_H; y++) for (int x = 0; x < MAP_W; x++)
-        if (r->map[y][x].type != d->map[y][x].type && (getenv("OTP_CARTE") ? printf("c%d case %d,%d jeu %d remake %d\n", r->clock, x, y, d->map[y][x].type, r->map[y][x].type) : 0, !mapn++)) snprintf(mapx, sizeof mapx, "c%d case %d,%d jeu %d remake %d", r->clock, x, y, d->map[y][x].type, r->map[y][x].type);
+        if ((r->map[y][x].type != d->map[y][x].type || r->map[y][x].dmodel != d->map[y][x].dmodel || ((r->map[y][x].flags ^ d->map[y][x].flags) & 0xFF)) && (getenv("OTP_CARTE") ? printf("c%d case %d,%d jeu %d/%02X/%d remake %d/%02X/%d\n", r->clock, x, y, d->map[y][x].type, d->map[y][x].flags, d->map[y][x].dmodel, r->map[y][x].type, r->map[y][x].flags, r->map[y][x].dmodel) : 0, !mapn++)) snprintf(mapx, sizeof mapx, "c%d case %d,%d jeu %d remake %d", r->clock, x, y, d->map[y][x].type, r->map[y][x].type);
 }
 
 /* graines : le nombre de tirages de chaque objet */
@@ -118,6 +121,45 @@ static void hook(Sim *s, int i)
     n0 = s->rnd_count;
 }
 
+/* ordres du joueur (0xD441F : code, 0xD4420 : case, 0xD4422 : paramètre ; 0xD664A boutique, 0xD6646 équipement) joués par
+   0x2CCF8 après le tic : le remake appelle la fonction de pose équivalente au même moment */
+static int decor_by(Sim *s, int tool, int id) { for (int k = 0; k < s->r->ndecor; k++) if (tool >= 0 ? s->r->decor[k].tool == tool : s->r->decor[k].id == id) return k; return 0; }
+static void orders(Sim *s, const Tic *t)
+{
+    int code = 0, a = 0, b = 0, shop = 0, dec = 0;
+    for (int k = 0; k < t->np; k++) switch (t->p[k].a) {
+        case 0xD441F: code = (int)t->p[k].v; break; case 0xD4420: a = (int)t->p[k].v; break; case 0xD4422: b = (int)t->p[k].v; break;
+        case 0xD664A: shop = (int)t->p[k].v; break; case 0xD6646: dec = (int)t->p[k].v; break;
+    }
+    if (!code) return;
+    int x = a % 64, y = a / 64, r = 0;
+    switch (code) {
+    case 2: r = place_fence(s, decor_by(s, -1, b), x, y); break;
+    case 4: r = place_path(s, x, y); break;
+    case 6: r = place_queue(s, x, y); break;
+    case 8: r = place_water(s, x, y); break;
+    case 0xA: r = place_ride(s, b, x, y); break;
+    case 0xC: r = place_shop(s, shop, x, y); break;
+    case 0xE: r = place_tree(s, x, y, dec); break;
+    case 0x10: r = hire_staff(s, b, x, y); break;
+    case 0x12: case 0x14: {                                /* voie : pose, monter (1), descendre ou retirer (2) */
+        int md = code == 0x14 ? 2 : b & 3, m = b >> 2, k = track_at(s, x, y);
+        if (!k) { if (md == 1) r = place_track_model(s, m, x, y); }
+        else if (s->w->o[k].type != (s->r->ride[m].track & 3) || (s->w->o[k].variant & 4)) break;
+        else if (md == 1 && s->w->o[k].type != 3) r = track_height(s, x, y, 1);
+        else if (md == 2 && (r = track_height(s, x, y, -1)) == -1) remove_track(s, x, y);
+        break; }
+    case 0x20: r = place_loop(s, b, x, y); break;
+    case 0x16: r = place_lake(s, decor_by(s, 12, 0), x, y, 0); break;
+    case 0x18: r = place_oneway(s, x, y, 0); break;
+    case 0x1C: r = place_toilet(s, dec, x, y); break;
+    case 0x1E: r = place_kart(s, x, y); break;
+    case 0x24: r = s->w->map[y][x].flags & TF_ONEWAY ? place_oneway(s, x, y, 1) : bulldoze(s, x, y); break;
+    default: printf("ordre 0x%X : pas repris\n", code); return;
+    }
+    printf("ORDRE c%d code 0x%X case %d,%d param %d boutique %d équipement %d -> %d\n", s->w->clock, code, x, y, b, shop, dec, r);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 3) return 2;
@@ -134,7 +176,7 @@ int main(int argc, char **argv)
         for (int i = 1; i < MAX_OBJ; i++) { st0[i] = g.w.o[i].state; cl0[i] = g.w.o[i].cls; }
         g.sim.trace = hook; prev_obj = 0; n0 = g.sim.rnd_count;
         game_tick(&g);
-        g.sim.trace = NULL; wsim = g.w;
+        g.sim.trace = NULL; orders(&g.sim, &TA); wsim = g.w;
         dos_import(&g.sim, &b, 4, NULL);
         globals(&wsim, &g.w);
         for (int i = 1; i < MAX_OBJ; i++) {

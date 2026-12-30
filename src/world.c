@@ -97,7 +97,7 @@ void obj_place(Sim *s, int i)
     int tx = obj_tx(o), ty = obj_ty(o);
     if (!in_map(tx, ty)) { obj_unplace(s, i); return; }
     int t = ty * 64 + tx;
-    int sorted = o->cls == CL_BARRIER || (o->cls == CL_STAFF && o->type >= 0 && o->type < s->r->nstaff && s->r->staff[o->type].cat == SC_MECHANIC);
+    int sorted = (o->cls == CL_BARRIER || (o->cls == CL_STAFF && o->type >= 0 && o->type < s->r->nstaff && s->r->staff[o->type].cat == SC_MECHANIC)) && !(o->cls == CL_STAFF && (o->state == S_STRIKE_GO || o->state == S_STRIKE || o->state == S_STRIKE_BACK));
     if (o->tile == t && !sorted) return;
     if (o->tile != t) {
     obj_unplace(s, i);
@@ -359,7 +359,7 @@ static void park_layout(Sim *s, int ex)
     /* on paie en se tournant vers une case barrière (type 5, propriété 0x80) depuis une voie (0x22E22) ;
        on repart vers l'arrêt de bus (+0x2CA) */
     w->wall_y = 58; w->gate_x = (int16_t)(ex - 1); w->gate_y = 56;
-    w->meet_x = (int16_t)ex; w->meet_y = 59;
+    w->meet_x = w->stop_x; w->meet_y = w->stop_y;           /* B+0x2CA : le rassemblement EST la case de l'arrêt (le remake visait une rangée trop haut) */
     w->exit_x = w->stop_x; w->exit_y = w->stop_y;
 }
 

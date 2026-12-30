@@ -43,7 +43,7 @@ void refresh_path(Sim *s, int x, int y)
     int mask = 0;
     for (int k = 0; k < 8; k++) {
         int nx = x + NX[k], ny = y + NY[k];
-        if ((props_at(s, nx, ny) & TP_PATH) && in_map(nx, ny)) mask |= 1 << k;
+        if ((props_at(s, nx, ny) & TP_PATH) && in_map(nx, ny) && (!(props_at(s, nx, ny) & TP_RAIL) || k == 1 || k == 3 || k == 4 || k == 6)) mask |= 1 << k;   /* 0x28D5A : un pont ne se raccorde pas en coin */
         /* le guichet se raccorde à la file, pas à l'allée */
     }
     t->type = s->r->path_type[mask];
@@ -58,7 +58,7 @@ static void refresh_around(Sim *s, int x, int y)
 int place_path(Sim *s, int x, int y)
 {
     Tile *t = tile_at(s, x, y);
-    if (!t || t->bld || (t->flags & TF_FORBID)) return 0;
+    if (!t || t->bld || t->dmodel || (t->flags & TF_FORBID)) return 0;   /* 0x28943 : un arbre bloque l'allée, il faut l'enlever d'abord */
     int pr = s->r->props[t->type];
     if (pr & TP_PATH) return 0;
     if (t->type > 0x8A && t->type < 0x96 && (pr & TP_RAIL)) {   /* 0x28943 : rivière droite (0xB49C1 = 5 ou 10) → pont */
@@ -71,6 +71,25 @@ int place_path(Sim *s, int x, int y)
     if (pr != 0 && pr != 0x400) return 0;
     t->type = s->r->path_type[0]; t->decor = 0; t->dmodel = 0;
     refresh_around(s, x, y);
+    {   /* 0x28943 : la case posée (elle seule) se raccorde aussi à la sortie d'une station à circuit tournée vers elle
+           (objet 0x1C, une fois la file branchée ; 0xB8C4E[sens] = rang de la voisine) */
+        static const int8_t NX[8] = { -1, 0, 1, -1, 1, -1, 0, 1 }, NY[8] = { -1, -1, -1, 0, 0, 1, 1, 1 };
+        const uint8_t *tb = s->r->tab + (0xB8C4E - 0xB0000);
+        int mask = 0, extra = 0;
+        for (int k = 0; k < 8; k++) {
+            int nx = x + NX[k], ny = y + NY[k];
+            if ((props_at(s, nx, ny) & TP_PATH) && in_map(nx, ny)) { mask |= 1 << k; continue; }
+            for (int r = 1; r < MAX_OBJ; r++) {
+                Obj *q = &W->o[r];
+                if (q->cls != CL_RIDE || !q->exitdoor || q->bx != nx || q->by != ny || !q->door) continue;
+                int md = s->r->ride[q->model].mode, e = W->o[q->door].dir & 3;
+                if (md != 4 && md != 6 && md != 28) continue;
+                int fx = W->o[q->door].ax + DX[e], fy = W->o[q->door].ay + DY[e];
+                if ((props_at(s, fx, fy) & TP_QUEUE) && (tb[2 * e] | tb[2 * e + 1] << 8) == k) extra |= 1 << k;
+            }
+        }
+        if (extra) t->type = s->r->path_type[mask | extra];
+    }
     return 1;
 }
 
@@ -171,7 +190,7 @@ int place_fence(Sim *s, int model, int x, int y)
     const Rules *R = s->r;
     const DecorModel *d = &R->decor[model];
     Tile *t = tile_at(s, x, y);
-    if (!t || !in_map(x, y) || R->props[t->type] != 0 || (t->flags & TF_FORBID) || t->occ || t->bld) return 0;
+    if (!t || !in_map(x, y) || R->props[t->type] != 0 || (t->flags & TF_FORBID) || t->occ || t->bld || t->dmodel) return 0;   /* 0x287D8 : lien de case nul, donc ni arbre ni visiteur */
     int base = d->id, bp = R->props[base & 255], mask = 0;
     for (int k = 0; k < 4; k++) {
         Tile *n = tile_at(s, x + DX[k], y + DY[k]);
@@ -318,7 +337,7 @@ int place_track_ex(Sim *s, int ri, int x, int y, int fixed)
     o->type = (int16_t)ttype; o->link = (int16_t)link; o->height = (int16_t)height;
     o->state = R->trk_shape[mask & 15];
     if (fixed) o->variant = 4;                         /* +5 |= mode & 0xFC : les 5 pièces de la station (mode 5) */
-    o->x = x * 256 + 128; o->y = y * 256 + 128;        /* centre de la case (la sous-position est sans effet sur le dessin, 0x1F205) */
+    o->x = x * 256; o->y = y * 256;                    /* coin de la case, comme 0x29835 (sans effet sur le dessin, 0x1F205) */
     obj_place(s, i);
     track_anim(s, o);
     if (pr == 0) t->type = 0x68;
@@ -532,7 +551,14 @@ static void door_anim_for_queue(Sim *s, int door);
 
 int place_queue(Sim *s, int x, int y)
 {
-    if (!free_tile(s, x, y)) return 0;
+    int river = 0;                                       /* 0x28E5A : sur une rivière droite, la file fait un pont */
+    {
+        Tile *w = tile_at(s, x, y);
+        if (w && w->type > 0x8A && w->type < 0x96 && (s->r->props[w->type] & TP_RAIL) && !(w->flags & TF_FORBID)) {
+            int sh = s->r->shape[w->type]; river = sh < 18 ? s->r->qexits[sh] : 0;
+            if (river != 5 && river != 10) return 0;
+        } else if (!free_tile(s, x, y)) return 0;
+    }
     /* 0x28E5A passe 0 : une entrée voisine (objet 6). Si son état (= mode du modèle, +0xB0) vaut
        4, 6 ou 0x1C (circuits), elle doit déjà regarder la case, sinon refus. Elle se raccorde si la
        case devant elle n'est pas une file, ou si cette file ne la relie pas ; une seule entrée. */
@@ -554,6 +580,7 @@ int place_queue(Sim *s, int x, int y)
     for (int d = 0; d < 4 && n < 2; d++) {          /* 2 : bouts de file voisins */
         int nx = x + DX[d], ny = y + DY[d];
         if (!(props_at(s, nx, ny) & TP_QUEUE) || !in_map(nx, ny)) continue;
+        if (props_at(s, nx, ny) & TP_RAIL) { if (!river) { mask |= 1 << d; n++; } continue; }   /* pont voisin : compté, pas retouché */
         int nm = queue_mask(s, nx, ny), c = (nm & 1) + (nm >> 1 & 1) + (nm >> 2 & 1) + (nm >> 3 & 1);
         if (c >= 2) continue;
         set_queue(s, nx, ny, nm | 1 << ((d + 2) & 3));
@@ -561,7 +588,8 @@ int place_queue(Sim *s, int x, int y)
     }
     Tile *t = tile_at(s, x, y);
     t->decor = 0; t->dmodel = 0;
-    set_queue(s, x, y, mask);
+    if (river) t->type = (uint8_t)(T_QUEUE + s->r->queue_bridge[river == 5 ? 16 : 17]);
+    else set_queue(s, x, y, mask);
     /* fin de 0x28E5A : le guichet se tourne vers la case posée (MSTA +0xDA/+0xD4/+0x1AA/+0xD2) */
     if (door) { W->o[door].dir = (int16_t)ddir; door_anim_for_queue(s, door); }
     return 1;
@@ -569,7 +597,11 @@ int place_queue(Sim *s, int x, int y)
 
 static void remove_queue(Sim *s, int x, int y)
 {
-    clear_tile(s, x, y, 0);
+    Tile *b = tile_at(s, x, y);
+    if (s->r->props[b->type] & TP_RAIL) {                /* 0x2BCEE : pont de file → rivière droite, voisins de file déliés */
+        int sh = s->r->shape[b->type], ex = sh < 18 ? s->r->qexits[sh] : 0;
+        if (ex == 5 || ex == 10) clear_tile(s, x, y, ex == 5 ? 0x90 : 0x91);
+    } else clear_tile(s, x, y, 0);
     for (int d = 0; d < 4; d++) {
         int nx = x + DX[d], ny = y + DY[d];
         if (!(props_at(s, nx, ny) & TP_QUEUE) || !in_map(nx, ny)) continue;
@@ -643,8 +675,12 @@ int place_ride(Sim *s, int model, int ax, int ay)
     if (track) { tcost = track_station_ok(s, model, ax, ay, o, &len); if (tcost == -2) return -4; if (tcost < 0) return -1; }
     int cost = W->r_cost[model] + tcost;
     if (P->money - cost - P->committed < 0) return -2;     /* pas de découvert pour une attraction */
-    int i = obj_new(s, CL_RIDE);
-    if (!i) return -3;
+    /* 0x2EBB7 : la première fiche libre est pour l'entrée, la deuxième pour l'attraction, la troisième pour le dessin de la
+       station (circuits) ; leur rang décide de l'ordre dans lequel le tic les joue */
+    int i0 = obj_new(s, CL_DOOR), i = obj_new(s, CL_RIDE);
+    if (!i0 || !i) { if (i0) obj_free(s, i0); return -3; }
+    if (track) { int sd = obj_new(s, CL_STDRAW); if (sd) W->o[sd].link = (int16_t)i; }
+    obj_free(s, i0);                                     /* reprise par l'entrée, posée plus bas ou au curseur */
     Obj *r = &W->o[i];
     r->model = (int16_t)model; r->ax = (int16_t)ax; r->ay = (int16_t)ay;
     {   /* 0x2EBB7 : l'objet est sur la case ancrage + (+0x2A), à la sous-position (+0x2C, +0x2D) */
@@ -653,8 +689,7 @@ int place_ride(Sim *s, int model, int ax, int ay)
         r->x = (ax + ox) * 256 + m->subx; r->y = (ay + oy) * 256 + m->suby;
     }
     r->delay = (int16_t)m->delay; r->ride_time = W->r_dur[model]; r->seats = W->r_seats[model];
-    r->wear = 0; r->open = 1; r->depart = 8; r->built = W->clock; r->cost = cost;
-    if (m->mode == 4 || m->mode == 28) { r->phase = 1; r->timer = r->delay; }   /* +0x32 : la station s'anime */
+    r->wear = 0; r->open = 1; r->depart = 0; r->built = W->clock; r->cost = cost;
     if (m->mode == 6) r->open = 0;                       /* ouverte seulement quand la boucle est fermée (0x43689) */
     r->owed = cost / 100; P->committed += r->owed * 100;
     obj_set_anim(s, r, m->an_idle ? m->an_idle : m->icon);
@@ -688,7 +723,7 @@ int place_ride(Sim *s, int model, int ax, int ay)
         clear_tile(s, ax + ex, ay + ey, 0xAB);
         r->exitdoor = 1; r->bx = (int16_t)(ax + ex); r->by = (int16_t)(ay + ey);
         r->frame = 0;                                    /* la station elle-même n'a pas d'image : c'est l'entrée qui la dessine */
-        r->bdir = (int16_t)(((o + 2) & 3) + 1);          /* +0x12 = 0xB48EC[orientation] (côté des pièces) */
+        r->bdir = (int16_t)(m->mode == 6 ? ((o + 2) & 3) + 1 : 1);          /* +0x12 = 0xB48EC[orientation] (côté des pièces) */
         if (m->mode == 6)
             for (int k = 0; k < 5; k++) place_track_ex(s, i, ax + R->st_px[o][k], ay + R->st_py[o][k], 1);
     } else if (m->mode == 30) {                          /* spectacle : sortie fixe 0xA2, l'entrée seule se place (outil 0xB) */
@@ -723,7 +758,15 @@ static int auto_doors(Sim *s, int ri)
     int eo = m->ent_off, xo = m->exit_off;
     ey = (int8_t)((eo + 32) >= 0 ? (eo + 32) / 64 : -((-(eo + 32) + 63) / 64)); ex = (int8_t)(eo - ey * 64);
     xy = (int8_t)((xo + 32) >= 0 ? (xo + 32) / 64 : -((-(xo + 32) + 63) / 64)); xx = (int8_t)(xo - xy * 64);
-    door_new(s, ri, r->ax + ex, r->ay + ey, 2, 0);
+    {   /* 0x2EBB7 : l'entrée est posée telle quelle : ni la case (0, pas 0x86) ni la plateforme ne changent, sens 0 */
+        int x = r->ax + ex, y = r->ay + ey, d = in_map(x, y) ? obj_new(s, CL_DOOR) : 0;
+        if (d) {
+            Obj *e = &W->o[d];
+            e->link = (int16_t)ri; e->ax = (int16_t)x; e->ay = (int16_t)y; e->x = x * 256 + 128; e->y = y * 256 + 255;
+            obj_set_anim(s, e, s->r->door_dir_anim[0]);
+            W->map[y][x].bld = (int16_t)d; r->door = (int16_t)d;
+        }
+    }
     (void)xx; (void)xy;
     fixed_exit(s, ri);                                   /* 0x2EBB7 : nom 100 → la case +0x73 prend 0xA1 */
     return 1;
@@ -981,6 +1024,7 @@ int place_shop(Sim *s, int model, int ax, int ay)
     b->owed = mcost / 100; P->committed += b->owed * 100;
     b->built = W->clock; b->cost = mcost;
     obj_set_anim(s, b, m->icon);
+    b->serv_frame = m->serv ? (int16_t)anim_first(s->anim, m->serv) : 0;   /* 0x3568E : +0x5F, l'animation de service est prête dès la pose */
     for (int k = 0; k < m->ntiles; k++) {
         int x = ax + m->tdx[k], y = ay + m->tdy[k];
         clear_tile(s, x, y, T_SHOP);
@@ -1015,7 +1059,6 @@ int place_toilet(Sim *s, int model, int x, int y)
     if (d->kind == 4)
         for (int k = 0; k < 6; k++) {
             int fx = x + R->fount_dx[k], fy = y + R->fount_dy[k];
-            if (fx == x && fy == y) continue;
             clear_tile(s, fx, fy, 0x67); W->map[fy][fx].bld = (int16_t)i;
         }
     if (d->kind == 2 && on_path) P->ntoilets++;
@@ -1027,7 +1070,7 @@ int place_tree(Sim *s, int x, int y, int model)
 {
     const DecorModel *d = &s->r->decor[model];
     Tile *t = tile_at(s, x, y);
-    if (!free_tile(s, x, y) || t->dmodel) return 0;
+    if (!free_tile(s, x, y) || t->occ) return 0;         /* 0x40DA6 : sur un autre arbre, il le remplace (et se paie) ; pas sous un visiteur */
     if (P->money - P->committed < d->cost) return 0;
     ledger(s, 2, -d->cost);                         /* catégorie 2 : achat d'ornement */
     t->decor = 0; t->dmodel = (uint8_t)(model + 1);
@@ -1219,6 +1262,7 @@ int bulldoze(Sim *s, int x, int y)
     if (t->dmodel) { t->dmodel = 0; if (P->ndecor > 0) P->ndecor--; return 1; }
     if (t->decor) { t->decor = 0; return 1; }
     int pr = s->r->props[t->type];
+    if (pr == 0 && t->type && !t->occ) { t->type = 0; return 0; }   /* 0x205D7 : fleurs, herbe tondue, gravats → herbe haute */
     if (track_at(s, x, y)) {                                  /* (dans le jeu : clic droit en mode voie) */
         Obj *pc = &W->o[track_at(s, x, y)];
         /* Remake : pas de retrait d'une pièce de station (+5 & 4, que 0x2A2B1 protège aussi) ni d'une voie ouverte

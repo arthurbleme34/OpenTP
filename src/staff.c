@@ -364,7 +364,7 @@ static int first_on(Sim *s, int x, int y, int cls);
 static int cleaner_dir(Sim *s, Obj *o, int x, int y)
 {
     const Rules *R = s->r;
-    int p = y * 64 + x, pr = props_i(s, p), sh = R->shape[W->map[y][x].type], back = (o->dir + 2) & 3, m;
+    int p = y * 64 + x, pr = props_i(s, p), sh = R->shape[W->map[y][x].type], back = o->dir == 4 ? 1 : (o->dir + 2) & 3, m;   /* sens 4 : voir mow_start */
     if (!(pr & 0x1A)) return -1;
     if (pr & 2) m = R->exits[sh & 63] | nb_props(s, p, 0x10);
     else if (pr & 0x10) m = R->qx[sh & 31] | nb_props(s, p, 2);
@@ -423,116 +423,123 @@ static void mow_tile(Sim *s, Obj *o)
     if (t->type < 3) { t->type++; o->count_c++; }
 }
 
-/* 0x62913 : position dans le carré, dans le repère du sens de départ : c le long du sens, d sur le côté */
-static void mow_pos(const Obj *o, int *c, int *d)
+/* 0x62913 puis 0x61BEC : rang dans le carré (0xD7B6C : c le long du sens de départ, 0xD7B6D : d sur le côté) et sens du
+   serpentin ; l'animation ne repart que si le sens change */
+static int mow_c, mow_r;
+static void mow_dir(Sim *s, Obj *o)
 {
-    int x = obj_tx(o), y = obj_ty(o);
-    switch (o->mow_d & 3) {
-    case 0: *c = o->mow_y - y; *d = x - o->mow_x; break;
-    case 1: *c = x - o->mow_x; *d = y - o->mow_y; break;
-    case 2: *c = y - o->mow_y; *d = o->mow_x - x; break;
-    default: *c = o->mow_x - x; *d = o->mow_y - y; break;
+    int x = obj_tx(o), y = obj_ty(o), f = o->mow_d & 3, old = o->dir, nd;
+    switch (f) {
+    case 0: mow_c = o->mow_y - y; mow_r = x - o->mow_x; break;
+    case 1: mow_c = x - o->mow_x; mow_r = y - o->mow_y; break;
+    case 2: mow_c = y - o->mow_y; mow_r = o->mow_x - x; break;
+    default: mow_c = o->mow_x - x; mow_r = o->mow_y - y; break;
     }
+    if (mow_c == 0) nd = (mow_r & 1) ? (f + 1) & 3 : f;
+    else if (mow_c == 5) nd = (mow_r & 1) ? (f + 2) & 3 : (f + 1) & 3;
+    else nd = (mow_r & 1) ? (f + 2) & 3 : f;
+    o->dir = (int16_t)nd;
+    if (nd != old) mow_anim(s, o, nd);
 }
-
-static void mow_start(Sim *s, int i);
-
-/* le chercheur de chemin (portée 50, masque 0x39C5) vers (x, y) : 0-3 → on y marche (état 34, puis 30) */
-static int mow_goto(Sim *s, int i, int x, int y)
-{
-    Obj *o = &W->o[i];
-    o->gx = (int16_t)x; o->gy = (int16_t)y; o->detour = 0;
-    int k = pathfind(s, i, 50, MASK_ARTIST);
-    if (k == 4) { o->state = S_CLN_MOW; o->steps = 0; return 1; }
-    if (k < 0 || k > 3) return 0;
-    go_to(o, x, y, S_CLN_GOTO, S_CLN_MOW); mow_anim(s, o, k);
-    return 1;
-}
-
-/* 0x61F81 : les rangées suivantes du carré, chacune balayée dans son sens, bornées aux bords de la carte */
-static void mow_rows(Sim *s, int i, int d0)
-{
-    Obj *o = &W->o[i];
-    int f = o->mow_d & 3, p = (f + 1) & 3;
-    for (int r = d0 + 1; r <= 5; r++) {
-        int ax = o->mow_x + DX[p] * r, ay = o->mow_y + DY[p] * r, bx = ax + DX[f] * 5, by = ay + DY[f] * 5;
-        if (f == 0 && o->mow_y < 6) by = 1;
-        if (f == 1 && 64 - obj_tx(o) < 6) bx = 63;
-        if (f == 2 && 0x3C - obj_ty(o) < 6) by = 59;
-        if (f == 3 && o->mow_x < 6) bx = 1;
-        int sx = DX[f], sy = DY[f];
-        if (r & 1) { int tx = ax, ty = ay; ax = bx; ay = by; bx = tx; by = ty; sx = -sx; sy = -sy; }
-        for (int x = ax, y = ay, n = 0; n < 8 && in_map(x, y) && x != 0 && x != 63; n++, x += sx, y += sy) {
-            if (uncut_at(s, x, y)) {
-                if (y > 0x3C) { mow_start(s, i); return; }
-                if (mow_goto(s, i, x, y)) return;
-            }
-            if (x == bx && y == by) break;
-        }
-    }
-    mow_start(s, i);
-}
-
-/* 0x61DE9 : plus loin dans la rangée (5 − c cases sur une rangée paire, c sur une impaire) */
-static void mow_skip(Sim *s, int i, int c, int d)
-{
-    Obj *o = &W->o[i];
-    int n = (d & 1) ? c : 5 - c, x = obj_tx(o), y = obj_ty(o), dir = o->dir & 3;
-    if (dir == (o->mow_d & 3)) {                            /* 0x61CF1 : bord de la carte */
-        if (dir == 0 && o->mow_y < 6) n = y;
-        if (dir == 1 && 0x40 - x < 6) n = 0x40 - x;
-        if (dir == 2 && 0x3D - y < 6) n = 0x3D - y;
-        if (dir == 3 && o->mow_x < 6) n = x;
-    }
-    for (; n > 0; n--) {
-        x += DX[dir]; y += DY[dir];
-        if (uncut_at(s, x, y) && y < 0x3C && mow_goto(s, i, x, y)) return;
-    }
-    if (d == 5) mow_start(s, i); else mow_rows(s, i, d);
-}
+static int uncut_i(Sim *s, int p) { return p >= 0 && p < MAP_W * MAP_H && props_i(s, p) == 0 && W->map[p >> 6][p & 63].type < 3; }
+static int pace(const Obj *o) { return 256 / (o->speed ? o->speed : 16); }
+static void cleaner(Sim *s, int i);
 
 /* 0x617E0 (état 22) : sur une allée → balayer ; sur l'herbe → nouveau carré, vers la voisine la moins
    tondue ; ailleurs → marcher vers (32, 16) */
 static void mow_start(Sim *s, int i)
 {
     Obj *o = &W->o[i];
-    int x = obj_tx(o), y = obj_ty(o), pr = in_map(x, y) ? s->r->props[W->map[y][x].type] : 1;
-    if (pr & 0x1A) { o->state = S_CLN_WALK; o->steps = 0; walk_anim(s, o, o->dir & 3); return; }
-    if (pr) { go_to(o, 32, 16, S_CLN_GOTO, S_CLN_START); walk_anim(s, o, (o->dir + 2) & 3); return; }   /* 0x617E0 : l'original reprend ensuite en 30 (tonte) sans
-                                                                                                       choisir de carré (+0x64/+0x65 périmés) ; bug corrigé : on recommence en 22 */
-    int best = 3, d = o->dir & 3;
-    for (int k = 3; k >= 0; k--)
-        if (grass_at(s, x + DX[k], y + DY[k]) && W->map[y + DY[k]][x + DX[k]].type < best) { d = k; best = W->map[y + DY[k]][x + DX[k]].type; }
-    o->mow_x = (int16_t)x; o->mow_y = (int16_t)y; o->mow_d = (int16_t)d;
-    o->state = S_CLN_MOW; o->steps = 0; mow_anim(s, o, d);
+    int x = obj_tx(o), y = obj_ty(o), pr = props_i(s, y * 64 + x);
+    if (pr & 0x1A) {
+        /* l'original pose le sens 4 puis joue 0x62FEA : le pas lu hors de la table 0xB4932 est (−1, 0) et le sens « arrière »
+           0xB48EC[4] vaut 1 ; même effet avec le sens 3 */
+        o->state = S_CLN_WALK; o->dir = 3; cleaner(s, i); o->steps = 0;
+        if (o->state == S_CLN_WALK) obj_set_anim(s, o, stype(s, o)->walk + o->dir);
+        return;
+    }
+    if (pr) {                                             /* il ressort à reculons d'une case (+0x14 = 256 / 16) */
+        go_to(o, 32, 16, S_CLN_GOTO, S_CLN_START); o->speed = 16; o->steps = 16; mow_anim(s, o, (o->dir + 2) & 3);
+        return;   /* 0x617E0 : l'original reprend ensuite en 30 (tonte) sans choisir de carré (+0x64/+0x65 périmés) ; bug corrigé : on recommence en 22 */
+    }
+    int best = 3;
+    for (int k = 3; k >= 0; k--) {
+        int q = y * 64 + x + OFF4[k];
+        if (props_i(s, q) == 0 && q >= 0 && q < MAP_W * MAP_H && W->map[q >> 6][q & 63].type < best) { o->dir = (int16_t)k; best = W->map[q >> 6][q & 63].type; }
+    }
+    o->mow_x = (int16_t)x; o->mow_y = (int16_t)y; o->mow_d = (int16_t)(o->dir & 3);
+    o->state = S_CLN_MOW; o->speed = 16; o->steps = 0; mow_anim(s, o, o->dir & 3);
 }
 
-/* 0x619BF (état 30) : une image tous les 4 tops ; au centre de chaque case : sens du serpentin (0x61BEC),
-   case suivante déjà rase ou pas de l'herbe → plus loin dans la rangée ou rangée suivante, puis on tond la case ;
-   fin du carré (d = 5, c = 0) → un nouveau carré */
+/* 0x61F81 : les rangées suivantes du carré, chacune balayée dans son sens, bornées aux bords de la carte ; la première
+   herbe haute où mène le chercheur de chemin (portée 50, masque 0x39C5) */
+static void mow_rows(Sim *s, int i)
+{
+    Obj *o = &W->o[i];
+    int f = o->mow_d & 3, mx = o->mow_x, my = o->mow_y;
+    for (int r = mow_r + 1; r <= 5; r++) {
+        int a, b, st = OFF4[f];                            /* a : bout de départ de la rangée, b : bout d'arrivée (sens de départ) */
+        if (f == 0) { a = my * 64 + mx + r; b = (my < 6 ? 1 : my - 5) * 64 + mx + r; }
+        else if (f == 1) { a = (my + r) * 64 + mx; b = (my + r) * 64 + (0x40 - obj_tx(o) < 6 ? 0x3F : mx + 5); }
+        else if (f == 2) { a = my * 64 + mx - r; b = (0x3C - obj_ty(o) < 6 ? 0x3B : my + 5) * 64 + mx - r; }
+        else { a = (my - r) * 64 + mx; b = (my - r) * 64 + (mx < 6 ? 1 : mx - 5); }
+        if (r & 1) { int t = a; a = b; b = t; st = -st; }
+        while (a != b && (a & 63) != 0 && (a & 63) != 63) {
+            int e = b + st;                                /* 0x627D3 : prochaine herbe haute jusqu'à b compris */
+            while (a != e && a >= 0 && a <= 0x103F && !uncut_i(s, a)) a += st;
+            if (a == e || a < 0 || a > 0x103F) break;
+            o->gx = (int16_t)(a & 63); o->gy = (int16_t)(a >> 6);
+            if (o->gy > 0x3C) { mow_start(s, i); return; }
+            int k = pathfind(s, i, 50, MASK_ARTIST);
+            if (k == 4) { o->steps = (int16_t)pace(o); o->state = o->saved; if (o->state == S_CLN_MOW) { mow_dir(s, o); mow_tile(s, o); } return; }
+            if (k >= 0 && k < 4) { o->steps = (int16_t)pace(o); o->saved = o->state; o->state = S_CLN_GOTO; mow_anim(s, o, k); return; }
+            a += st;
+        }
+    }
+    mow_start(s, i);
+}
+
+/* 0x61DE9 : plus loin dans la rangée (0x61CF1 : 5 − c cases sur une rangée paire, c sur une impaire, moins aux bords) */
+static void mow_skip(Sim *s, int i)
+{
+    Obj *o = &W->o[i];
+    int n = (mow_r & 1) ? mow_c : 5 - mow_c, x = obj_tx(o), y = obj_ty(o), f = o->mow_d & 3, p = y * 64 + x, st = OFF4[o->dir & 3];
+    if (f == (o->dir & 3)) {
+        if (f == 0 && o->mow_y < 6) n = y;
+        if (f == 1 && 0x40 - x < 6) n = 0x40 - x;
+        if (f == 2 && 0x3D - y < 6) n = 0x3D - y;
+        if (f == 3 && o->mow_x < 6) n = x;
+    }
+    for (n &= 255; n; n--) {
+        p += st;
+        if (!uncut_i(s, p)) continue;
+        o->gx = (int16_t)(p & 63); o->gy = (int16_t)(p >> 6);
+        if (o->gy >= 0x3C) continue;
+        int k = pathfind(s, i, 50, MASK_ARTIST);
+        if (k >= 0 && k < 4) { o->state = S_CLN_GOTO; o->saved = S_CLN_MOW; o->steps = (int16_t)pace(o); mow_anim(s, o, k); return; }
+    }
+    if (mow_r == 5) mow_start(s, i); else mow_rows(s, i);
+}
+
+/* 0x619BF (état 30) : une image tous les 4 tops ; à chaque pas : sens du serpentin (0x61BEC) ; case suivante déjà rase, pas de
+   l'herbe ou sans le bit +3 & 8 (donc presque toujours) → on la cherche plus loin dans la rangée ou aux rangées suivantes et on y
+   va par l'état 34 ; puis on tond la case ; fin du carré (d = 5, c = 0) → un nouveau carré */
 static void mow_state(Sim *s, int i)
 {
     Obj *o = &W->o[i];
+    o->count_a++;
     if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame);
-    if (o->steps > 0) {
-        obj_move(s, i);
-        if (--o->steps > 0) return;
-        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
-    }
-    int c, d; mow_pos(o, &c, &d);
-    int f = o->mow_d & 3, nd = c == 0 ? ((d & 1) ? (f + 1) & 3 : f) : c == 5 ? ((d & 1) ? (f + 2) & 3 : (f + 1) & 3) : ((d & 1) ? (f + 2) & 3 : f);
-    if (nd != o->dir || o->anim != stype(s, o)->act + nd) mow_anim(s, o, nd);
-    int x = obj_tx(o), y = obj_ty(o);
-    /* Simplifié (même parcours à l'écran) : l'original prend aussi ce détour quand la case suivante n'a pas le bit +3 & 8 (presque
-       toujours), puis y marche par l'état 34 : même parcours à l'écran */
-    if (!uncut_at(s, x + DX[nd], y + DY[nd])) {
-        if (!(d & 1)) { if (c == 5 || c == 4) mow_rows(s, i, d); else mow_skip(s, i, c, d); }
-        else { if (c == 0 || c == 1) mow_rows(s, i, d); else mow_skip(s, i, c, d); }
+    if (o->steps > 0) obj_move(s, i);
+    if (--o->steps >= 1) return;
+    mow_dir(s, o);
+    int q = obj_ty(o) * 64 + obj_tx(o) + OFF4[o->dir & 3], in = q >= 0 && q < MAP_W * MAP_H;
+    if (!in || props_i(s, q) != 0 || W->map[q >> 6][q & 63].type == 3 || !(W->map[q >> 6][q & 63].flags & TF_FORBID)) {
+        int end = (mow_r & 1) ? mow_c == 0 || mow_c == 1 : mow_c == 5 || mow_c == 4;
+        if (end) mow_rows(s, i); else mow_skip(s, i);
     }
     mow_tile(s, o);
-    if (o->state != S_CLN_MOW) return;
-    if (d == 5 && c == 0) { mow_start(s, i); return; }
-    o->steps = (int16_t)(256 / (o->speed ? o->speed : 16));
+    if (mow_r == 5 && mow_c == 0) mow_start(s, i);
+    else o->steps = (int16_t)pace(o);
 }
 
 static void cleaner(Sim *s, int i)
@@ -593,21 +600,26 @@ static void cleaner(Sim *s, int i)
             for (int leg = 2; leg; leg--) {
                 for (int k = r; k; k--) {
                     if (p > 0x41 && p < 0xE80 && (props_i(s, p) & 0x1A)) {
-                        go_to(o, p & 63, p >> 6, S_CLN_GOTO, S_CLN_WALK); walk_anim(s, o, o->dir & 3); return;
+                        go_to(o, p & 63, p >> 6, S_CLN_GOTO, S_CLN_WALK); o->steps = 1; walk_anim(s, o, o->dir & 3); return;
                     }
                     p += OFF4[PAIR[c * 2]] + OFF4[PAIR[c * 2 + 1]];
                 }
                 c = (c + 1) & 3;
             }
         }
-        go_to(o, 32, 56, S_CLN_GOTO, S_CLN_OFF);
+        go_to(o, 32, 56, S_CLN_GOTO, S_CLN_OFF); o->steps = 1;
         return;
     }
     case S_CLN_GOTO: {
         o->count_a++;
-        int k = staff_walk(s, i, 50, MASK_ARTIST);
-        if (k > 0) { o->state = o->saved; o->steps = 0; if (o->state == S_CLN_MOW) mow_anim(s, o, o->dir & 3); }
-        else if (k < 0) mow_start(s, i);       /* 0x629DB / 0x62B9C : chemin impossible → 0x617E0 */
+        if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame);
+        if (o->steps > 0) obj_move(s, i);      /* 0x629DB : comme partout, sans recentrage */
+        if (--o->steps >= 1) return;
+        int k = pathfind(s, i, 50, MASK_ARTIST);
+        if (k < 0) { if (o->saved == S_CLN_MOW) o->state = S_CLN_OFF; else mow_start(s, i); return; }   /* 0x1A ; sinon 0x24 → 0x62B9C → 0x617E0 */
+        if (k == 4) { o->state = o->saved; if (o->state == S_CLN_MOW) mow_anim(s, o, o->dir & 3); else walk_anim(s, o, o->dir & 3); return; }
+        o->steps = (int16_t)pace(o);
+        if (o->saved == S_CLN_MOW) mow_anim(s, o, k); else walk_anim(s, o, k);
         return;
     }
     case S_CLN_TOILGO:                   /* 0x6369E (état 0x26) : un pas vers la case des toilettes, image suivante tous les

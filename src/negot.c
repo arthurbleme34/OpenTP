@@ -176,31 +176,33 @@ void strike_tick(Sim *s, int i)
     Obj *o = &W->o[i];
     const StaffType *st = &s->r->staff[o->type];
     if (o->steps > 0) {
-        obj_move(s, i); anim_step(s, o, 4);
-        if (--o->steps > 0) return;
-        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
+        if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame);
+        obj_move(s, i);                                    /* 0x3502B / 0x35208 / 0x3542D : pas de recentrage en marche */
     }
+    if (o->steps < 0) { if (++o->steps < 0) return; }      /* sur place (voir plus bas) */
+    else if (--o->steps >= 1) return;
     if (o->state == S_STRIKE_GO) { o->gx = W->meet_x; o->gy = W->meet_y; }
     if (o->state == S_STRIKE_BACK) { o->gx = o->post_x; o->gy = o->post_y; }
     int d = pathfind(s, i, 0x32, MASK_ARTIST);
     if (d < 0 || d == 4) {
-        if (o->state == S_STRIKE_GO) {                 /* 0x3502B : arrivé au rassemblement */
-            o->state = S_STRIKE; strike_anim(s, o, o->dir);
+        if (o->state == S_STRIKE_GO) {                 /* 0x3502B : arrivé au rassemblement (ou bloqué) */
+            o->state = S_STRIKE; strike_anim(s, o, o->dir & 3);
+            o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128;
             return;
         }
         if (o->state == S_STRIKE_BACK) {               /* 0x3542D : de retour au poste */
-            o->state = (uint8_t)st->init; o->since = 400; o->timer = 400;
-            obj_set_anim(s, o, st->init == 8 ? st->idle : st->walk + o->dir);
+            o->state = (uint8_t)st->init; o->since = 400; o->timer = 400; o->steps = 400;
+            obj_set_anim(s, o, st->init == 8 ? st->idle : st->walk + (o->dir & 3));
             return;
         }
         /* 0x35208 : piétine autour de l'arrêt */
         if (o->gx == W->meet_x && o->gy == W->meet_y) o->gx = (int16_t)(W->meet_x + rnd(s, 16) - 8);
         else { o->gx = W->meet_x; o->gy = W->meet_y; }
-        if (o->gx < 0) o->gx = 0; else if (o->gx > 63) o->gx = 63;
-        o->detour = 0;
         d = pathfind(s, i, 0x32, MASK_ARTIST);
-        if (d < 0 || d == 4) return;
     }
     o->steps = (int16_t)(o->speed ? 256 / o->speed : 16);
-    strike_anim(s, o, d);
+    /* 0x35208 marche même sans chemin : le « sens » −2 ou 4 est lu hors de la table 0xB4932 et fait un pas vers l'est ou
+       l'ouest, −1 le laisse sur place (vérifié sur le vrai jeu) */
+    if (d == -1) { o->steps = -(o->speed ? 256 / o->speed : 16); return; }
+    strike_anim(s, o, d == 4 ? 3 : d < 0 ? 1 : d);
 }

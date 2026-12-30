@@ -5727,6 +5727,7 @@ static void interface_toggle(Game *g)
 {
     if (g->lg_scr) { lf_leave(g); lg_shut(g, 0); }
     g->lg_scr = 0; g->menu_open = 0; g->legacy = !g->legacy;
+    if (g->legacy) win_close_all(g);                 /* les fenêtres d'OpenTP restaient par-dessus l'écran d'origine */
     apply_theme(g); settings_save(g);
     toast(g, g->legacy ? T("Interface Legacy (1994) — F9 pour revenir") : T("Interface OpenTP — F9 pour Legacy"));
 }

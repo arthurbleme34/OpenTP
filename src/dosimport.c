@@ -118,10 +118,10 @@ static void import_globals(Sim *s, const DosSave *ds, FILE *log)
     p->nledger = (int16_t)u8(B, 0x46); if (p->nledger > LEDGER_LINES) p->nledger = LEDGER_LINES;
     for (int k = 0; k < p->nledger; k++) {
         const uint8_t *l = B + 0x47 + 7 * k;
-        p->ledger[k].cat = l[0]; p->ledger[k].day = l[1]; p->ledger[k].month = l[2]; p->ledger[k].amount = s32(l, 3);
+        p->ledger[k].cat = l[0]; p->ledger[k].day = (uint8_t)(l[1] + 1);   /* 0 à 30 dans le jeu, 1 à 31 ici */ p->ledger[k].month = l[2]; p->ledger[k].amount = s32(l, 3);
     }
     p->price_pct = (int16_t)s16(B, 0x2C0);
-    W->track_orient = (int16_t)u8(B, 0x680);
+    W->track_orient = (int16_t)((u8(B, 0x680) + 2) & 3);   /* le remake compte depuis l'orientation 2 */
     p->strike = (uint8_t)u8(B, 0x681); p->fail_w = (uint8_t)u8(B, 0x682); p->fail_s = (uint8_t)u8(B, 0x683);
     p->cst_h = (uint8_t)u8(B, 0x641); p->cst_n = (uint16_t)u16(B, 0x642); p->cst_v = s32(B, 0x644);
     p->riv_len = (uint16_t)u16(B, 0x648); p->kart_len = (uint16_t)u16(B, 0x64A);
@@ -345,6 +345,7 @@ static void import_staff(Sim *s, const DosSave *ds, int i, FILE *log)
     o->rt_i = (int16_t)u8(q, 0xAC); o->rt_j = (int16_t)u8(q, 0xAD); o->rt_x = (int16_t)u8(q, 0xAE); o->rt_y = (int16_t)u8(q, 0xAF);
     o->rt_shown = (int16_t)u8(q, 0xB0); o->rt_pick = (q[5] & 4) != 0;
     o->mow_x = (int16_t)u8(q, 0x64); o->mow_y = (int16_t)u8(q, 0x65); o->mow_d = (int16_t)u8(q, 0x61);
+    if (o->dir > 4) o->dir = o->dir == 254 ? 1 : o->dir & 3; else if (o->dir == 4 && o->state != 24) o->dir = 3;   /* grévistes : sens hors table (negot.c) */
     int link = u16(q, 0x16);
     int cat = o->type < s->r->nstaff ? s->r->staff[o->type].cat : 0;
     if (cat == SC_GUARD) o->timer = (int16_t)s32(q, 0x20);   /* période du garde (0x34149) */
@@ -389,6 +390,7 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->carry = (int16_t)u8(q, 0x63); o->money = u16(q, 0x6F); o->last = s32(q, 0x75);
     o->rides = (int16_t)u8(q, 0x81); o->stay = s16(q, 0x82); o->mood = (int16_t)u8(q, 0x84);
     o->pause_cd = (int16_t)u8(q, 0x8B); o->timer = o->state == P_TOILET || o->state == P_STUCK ? o->steps : o->pause_cd; o->carry_anim = (int16_t)u16(q, 0x8C);
+    if (o->state == P_BOAT || o->state == P_KART) { o->variant = (int16_t)u16(q, 0x5F); o->kdir = (int16_t)u8(q, 0xC5); }   /* tête-à-queue */
     o->decor_t = (int16_t)s16(q, 0x96); o->calls = (int16_t)u16(q, 0xB3);
     o->bubble = (int16_t)u16(q, 0xB7); o->bubble_timer = (int16_t)u8(q, 0xB9);   /* bulle (n° MSTA) et durée (0x22E22) */
     o->bubble_frame = (int16_t)(o->bubble > 0 ? anim_first(s->anim, o->bubble) : 0);

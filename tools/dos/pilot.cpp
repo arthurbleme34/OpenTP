@@ -29,6 +29,13 @@ static void state(char tag){
   fwrite(MemBase+DB+0xb14b0,1,64,tr);
 }
 static char inj[1024]="";
+/* valeurs a ecrire au tic k de la trace, juste apres l'enregistrement de l'etat (donc visibles de ce tic et des ordres joues apres lui) */
+struct Poke{long k;Bit32u n,a,v;}; static std::vector<Poke> pokes;
+static void poke_at(long k){ for(size_t j=0;j<pokes.size();j++) if(pokes[j].k==k){Poke&p=pokes[j]; Bit32u a=p.a;
+  if(p.a>=0x80000000u){a=rd(DB+(p.a&0xfffff))+((p.a>>20)&0x7ff);}       /* pointeur : 0x80000000 | decalage << 20 | adresse du pointeur */
+  else a+=DB;
+  if(p.n==1)MemBase[a]=(Bit8u)p.v; else if(p.n==2)host_writew(MemBase+a,(Bit16u)p.v); else host_writed(MemBase+a,p.v);
+  fputc('P',tr); fputc((int)p.n,tr); fwrite(&p.a,4,1,tr); fwrite(&p.v,4,1,tr);} }
 static void inject(void){ FILE*f=fopen(inj,"rb"); inj[0]=0; if(!f)return; Bit32u T=DB+0xb1515; static const Bit32u P[3]={0xd3b00,0xd3b08,0xd3b10};
   for(int i=0;rd(T+i*8);i++){Bit32u a=i<3?rd(DB+P[i]):rd(T+i*8); fread(MemBase+a,1,rd(T+i*8+4),f);} fclose(f);
   Bit8u m=MemBase[DB+0xd66f1]; MemBase[DB+0xd7761]=m==0; MemBase[DB+0xd7759]=m==1; MemBase[DB+0xd775e]=m==2;
@@ -36,7 +43,7 @@ static void inject(void){ FILE*f=fopen(inj,"rb"); inj[0]=0; if(!f)return; Bit32u
 }
 void PILOT_Bp(Bit32u e){
   if(e==CB+0x12b1f&&inj[0]) inject();
-  if(e==CB+0x12b1f){ if(tr_n<=0){PILOT_on=false;tr_done=true;fclose(tr);tr=0;return;} tr_n--; if(tr_k++%tr_every==0)state('S'); in_tick=true; }
+  if(e==CB+0x12b1f){ if(tr_n<=0){PILOT_on=false;tr_done=true;fclose(tr);tr=0;return;} tr_n--; if(tr_k++%tr_every==0)state('S'); poke_at(tr_k-1); in_tick=true; }
   else if(!tr_k) return;                 /* reprise au milieu d'un tic : on attend le suivant */
   else if(e==CB+0x11d43){in_tick=false; fputc('E',tr);}
   else if(e==CB+0x2170c){ if(reg_eax<rd(reg_ebp+0x18)){Bit32u o=(reg_eax-rd(DB+0xd3b10))/200; if(MemBase[reg_eax+4]){Bit16u i=(Bit16u)o; Bit32u s=rd(DB+0xd3af4); fputc('O',tr); fwrite(&i,2,1,tr); fwrite(&s,4,1,tr);}}}
@@ -72,6 +79,8 @@ void PILOT_Tick(void){
       unsigned k; int m=0; if(recf){fclose(recf);recf=0;} rec.clear();
       if(sscanf(r,"%x %2047s%n",&k,s,&m)==2){r+=m; unsigned x,q; int z; while(sscanf(r,"%x %u%n",&x,&q,&z)==2){Rec e={x,q};rec.push_back(e);r+=z;} rec_key=k;rec_last=rd(k);recf=fopen(s,"wb");} rep("ok");}
     else if(!strcmp(c,"find")){ unsigned char p[256];int k=0;unsigned x;int z; while(k<256&&sscanf(r,"%2x%n",&x,&z)==1){p[k++]=x;r+=z;} std::string o;char q[16];int hits=0; size_t N=MEM_TotalPages()*4096; for(size_t i=0;i+k<N&&hits<20;i++) if(!memcmp(MemBase+i,p,k)){sprintf(q,"%x ",(unsigned)i);o+=q;hits++;} rep(o.c_str());}
+    else if(!strcmp(c,"poke")){Poke p; if(sscanf(r,"%ld %u %x %u",&p.k,&p.n,&p.a,&p.v)==4){pokes.push_back(p);rep("ok");}else rep("err");}
+    else if(!strcmp(c,"nopoke")){pokes.clear();rep("ok");}
     else if(!strcmp(c,"inject")){sscanf(r,"%1023s",inj);rep("ok");}
     else if(!strcmp(c,"trace")){tr_every=1;tr_k=0;if(sscanf(r,"%2047s %ld %ld",s,&tr_n,&tr_every)>=2&&(tr=fopen(s,"wb"))){PILOT_on=true;left_ms=2000000000;return;}rep("err");}
     else if(!strcmp(c,"t")){sprintf(s,"%ld",total);rep(s);}

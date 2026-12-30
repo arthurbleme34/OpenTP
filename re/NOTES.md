@@ -3202,3 +3202,27 @@ Import : nombre de concurrents (0xD66F0, et non la force 0xD66F6), pays occupés
 sous un visiteur, point du tour du mécanicien (emplacements vides du modèle).
 Gardé corrigé (bugs d'origine) : un débris qui disparaît compte comme un visiteur qui part (0x28752 : présents − 1 à chaque
 explosion) ; l'impôt local lit 64 cases après la carte ; livre plein, une ligne écrite hors du tableau (solde de départ ajusté).
+
+
+### Suite : construction, tondeurs, négociations, grève, application — 30 décembre 2026
+`tools/dos/ordres.py` joue de vrais ordres du joueur dans le jeu DOS (exécuteur 0x2CCF8, code 0xD441F, case 0xD4420) et
+`otp_tic` les rejoue ; `porte.py` pose entrée et sortie à la souris ; `nego.py` force une négociation.
+**Résultat** : allées, files, haies, lacs, rivières, circuits de karts, ponts, arbres, boutiques, toilettes, fontaine, personnel,
+sens uniques, bulldozer, attractions, stations et voies : même carte et mêmes objets. Circuit et rivière neufs avec visiteurs :
+2 467 tics identiques. Tondeurs : 7 ouvriers, 661 tics. Négociations : 10 tours sans écart, puis grève sur 400 tics.
+Entrée et sortie cliquées à la souris (4 attractions, un labyrinthe compris) : mêmes places, sens et images.
+
+39. **Arbres** (0x28943) : un arbre empêche de poser allée et haie ; un arbre sur un arbre le remplace, pas sous un visiteur.
+40. **Pont de file** (0x28E5A / 0x2BCEE) : une file franchit une rivière droite, et son retrait rend la rivière ; les ponts ne
+   se raccordent pas en diagonale ; une allée se raccorde à la sortie d'une station de circuit dont la file est reliée (0xB8C4E).
+41. **Fiches à la pose** : 1re libre = entrée, 2e = attraction, 3e = dessin de station ; ni départ ni phase 1 à la pose d'une
+   station ; entrée du labyrinthe posée telle quelle. La fontaine marque sa case centrale (0x67).
+42. **Tondeur** (0x617E0, 0x619BF, 0x61BEC, 0x61DE9, 0x61F81, 0x627D3, 0x629DB) : porté tel quel (bandes, demi-tours, reprise).
+43. **Grève** (états 58, 60, 62) : jamais recentrés, marchent même sans allée. **Point de rendez-vous** : la case de l'arrêt de
+   bus ; le remake visait une ligne trop haut (artistes compris).
+44. **F9** : passer en Legacy ferme les fenêtres d'OpenTP, qui restaient par-dessus l'écran d'origine.
+Gardé corrigé : +0x2A (compte de la file) ne redescend jamais pour rivières et karts dans le jeu ; rivière ou circuit sur un arbre
+l'enlève ; le bulldozer enlève la pièce de voie (le jeu n'efface que la case).
+Application : `tools/app/souris.c` (à lier avec -Wl,--wrap=SDL_PollEvent,--wrap=SDL_GetTicks,--wrap=SDL_Delay,
+--wrap=SDL_RenderPresent) joue un scénario à la souris sans écran, écrit par `tools/app/scenario.py`. Partie neuve jouée sous
+ASan / UBSan : aucune erreur.

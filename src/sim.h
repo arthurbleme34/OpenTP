@@ -27,6 +27,7 @@ enum { CL_FREE = 0, CL_PEEP = 2, CL_RIDE = 4, CL_DOOR = 6, CL_STAFF = 8, CL_SHOP
        CL_FX = 20, CL_TOILET = 24, CL_INTRUDER = 26, CL_GATE = 40 /* portail : objet propre au remake */,
        CL_SIGN = 42 /* panneau : objet 0x14 en état 8 dans MAIN.EXE */, CL_TRACK = 18 /* pièce de voie */,
        CL_CAR = 46 /* voiture de montagnes russes : objet classe 0x0E dans MAIN.EXE (comme le bus) */,
+       CL_STDRAW = 28 /* dessin d'une station (0x1C) d'une sauvegarde importée : place réservée, rien à faire */,
        CL_BARRIER = 48 /* barrière de réparation : objet 0x14 en état 2 dans MAIN.EXE (0x33742, dessin 0x1F8F8) */ };
 
 /* États des visiteurs (+0x0C) */
@@ -349,6 +350,7 @@ typedef struct Sim {
     int train_go;                     /* amélioration du remake : un train non plein part après une attente (0 = original) */
     int autobus_off;                  /* 0xD7763 = 0 (Maj + B) : achat automatique du bus coupé ; 1 au lancement (0x129F1) */
     int32_t res_next[6];              /* 0xD3588 : coût de la prochaine découverte de chaque domaine (jauges de l'écran de recherche) */
+    void (*trace)(struct Sim *s, int i);  /* appelé avant chaque objet du tic (outil doscmp_tic) ; NULL en jeu */
     uint32_t rnd_count;               /* tirages du hasard depuis le lancement (comparaison DOS : la graine sauvée dit combien le jeu en a fait) */
 } Sim;
 /* bruitages (SNDS0-*.TAB) */
@@ -504,6 +506,7 @@ void econ_world_init(Sim *s);                     /* copies modifiables (pays, p
 int  econ_interest(Sim *s, int country);           /* taux d'intérêt courant du pays (centièmes de %) */
 void rivals_inflation(Sim *s);                    /* 0x51111 : impôts locaux, inflation des prix, dérive des pays */
 void econ_stock_tick(Sim *s);
+int  econ_gate_appeal(Sim *s);
 int  econ_bus_passengers(Sim *s, int side_effects);
 int  econ_borrow(Sim *s);
 int  econ_repay(Sim *s);

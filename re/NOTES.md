@@ -3136,3 +3136,39 @@ sauvée, au passage mensuel suivant), ce qui reste à découvrir devient disponi
   le parc de démo) ; 0x41F3D ne fait partir le train que plein (0x30B19 → 0x31ED3 quand +0x30 ≥ +0x26), sans délai.
   C'est le comportement d'origine (FN G1 → GY : le passager seul de l'attraction 127 attend toujours).
 
+### Le vrai jeu comme arbitre, tic par tic — 30 décembre 2026
+**Méthode** (tools/dos, src/doscmp_tic.c) : Theme Park DOS tourne dans un DOSBox 0.74-3 modifié (sans écran, temps
+virtuel, ordres par un tube). Une sauvegarde est injectée en mémoire au début d'un tic (blocs de la table 0xB1515, comme
+0x2E035). Points d'arrêt : 0x12B1F (début du tic : état complet), 0x2170C (chaque objet : numéro et graine), 0x18B92
+(chaque tirage : appelant), 0x11D43 (fin du tic, avant le dessin). Code en mémoire physique = adresse + 0x178000, données
+= adresse + 0x15D000. `otp_tic` importe chaque état, joue UN tic du remake en remettant la graine du jeu avant chaque
+objet, et compare à l'état suivant : un écart accuse un seul objet.
+**Résultat** : FN G0, FN G1, MATT G0, MATT G1, 2 400 tics chacune, puis FN G0 sous pluie, neige et orage (700 tics) :
+plus aucun écart d'état, de tirage, d'argent, de faim, de séjour ni d'ordre dans les cases ; reste le bonheur de passagers
+de montagnes russes (voir « gardé corrigé »).
+
+Corrigé d'après ces écarts :
+20. **Portail** (0x223C1 → 0x6804A) : compare l'accueil BRUT du prix d'entrée au dernier bus, sans pays, pénalité ni
+   plafond ; le remake reprenait le calcul du bus (0x67CD4) et refoulait trop de monde.
+21. **Dernier plaisir +0x75** : comparé à l'horloge en NON SIGNÉ. La pluie l'avance de (météo + 8) : chez qui sort d'un
+   tour, il dépasse l'horloge et le visiteur s'en va (état 0x40). Vérifié sur le vrai jeu. 0x68616 (achat) n'y touche pas.
+22. **Vomir** coûte 300 de bonheur, 8 de faim, 4 de soif et 3 000 de séjour : 0x22E22 continue après l'état 0x3E.
+23. **Boutiques** : la case où entre un visiteur (état 0x14) le range EN QUEUE (0x18ADF → 0x1883E) ; le servi est le premier
+   visiteur de la case ; +0x5F n'est pas remis à 0 ; le client s'anime ; pas de tirage pour un article sans réglage.
+   Jeux (0x2634B) : fini quand l'image SUIVANTE est la première ; l'animation gagné / perdu ne se jouait jamais.
+24. **Listes de case**, complément du n° 16 : en tête (0x18A44) sauf voitures et entrées de boutique (en queue) ;
+   mécaniciens et barrières (0x1864A) : la case est triée par sous-position y à chaque pas.
+25. **Sortie d'attraction** (0x24F82) : 1re allée voisine dans l'ordre 0..3. **File** : celui qui se range perd son suiveur
+   (+0x1E = 0). **Pause** (0x273C8 / 0x27494) : sens d'avant rendu (+0x58), variantes en fin de pause forcée.
+26. **Trains** : 0x31ED3 commun aux classiques (0x65F71 compris) ; éjection AVANT de bouger la voiture, dans le sens du
+   visiteur ; déraillement : + (souris x & 3), pas un tirage. **Bateaux** : tirage 0x65E3D à chaque case ; la station ne
+   compte que par la case de son objet. **Spectacles** : pas de phase 1 ; 0x65F71 à chaque image.
+27. **Personnel** : jamais recentré en marchant ; le mécanicien libre décide en changeant de case (0x33F14) ; fins
+   d'animation vues au bon tic (0x33133 à chaque tic, 0x333CB au tic d'image).
+28. **Bus** : traité à son rang parmi les objets, départ (0x283A6) après eux ; attente 101 tics ; à la descente, sens est
+   si côté de l'arrêt + bit du tirage = 0 (les deux sens étaient inversés).
+29. **Images** : cadence sur le compteur commun 0xD3AF8, pas un compte par objet.
+Import : panneaux (objet 0x14 état 8), image de service, toilettes, coincés, voitures (+0x14), station 0x1C, dernière pensée.
+Gardé corrigé (bug d'origine) : +0x45 (voiture d'un passager) n'est jamais effacé après le tour ; au tour de montagnes
+   russes suivant, le jeu ne lui donne pas de voiture : il n'est pas dessiné et ne gagne pas le bonheur de la voie.
+

@@ -263,6 +263,15 @@ static int ride_accident(Sim *s, int ri)
     return 1;
 }
 
+/* image d'une attraction : compte propre à l'objet (+0x14), pas le compteur commun */
+static int ride_anim(Sim *s, Obj *r, int every)
+{
+    if (every > 1 && ++r->ftick < every) return 0;
+    r->ftick = 0;
+    r->frame = (int16_t)anim_next(s->anim, r->frame);
+    return frame_is_last(s, r->frame);
+}
+
 static void ride_depart(Sim *s, int i)
 {
     Obj *r = &W->o[i];
@@ -279,6 +288,7 @@ static void ride_depart(Sim *s, int i)
         r->saved_anim = (int16_t)show;
         int a = s->r->show[show][0];
         r->show_frame = a > 0 ? (int16_t)anim_first(s->anim, a) : 0;
+        if (r->phase) r->phase = 2;             /* 0x30803 : pas de phase 1 (sinon un appel d'humeur de trop par passager) */
     }
 }
 
@@ -388,7 +398,8 @@ void peep_track(Sim *s, int p)
     if (--o->steps >= 1) return;
     {   /* 0x65E3D : attraction usée (> 0x47), au hasard 1 / (256 − (6 − vitesse) × 20) */
         Obj *rr = o->link > 0 ? &W->o[o->link] : NULL;
-        if (rr && rr->cls == CL_RIDE && rr->wear > 0x47 && rnd(s, (6 - rr->delay) * -20 + 256 > 0 ? (6 - rr->delay) * -20 + 256 : 1) == 0) {
+        int lot = rr && rr->cls == CL_RIDE ? rnd(s, (6 - rr->delay) * -20 + 256 > 0 ? (6 - rr->delay) * -20 + 256 : 1) : 1;   /* tiré à chaque case, même attraction neuve */
+        if (lot == 0 && rr->wear > 0x47) {
             /* 0x65E3D : le même tirage sert au modulo (toujours pair) puis au « & 1 » : il vaut donc toujours 0 ;
                la branche « le bateau coule » (+0x5F = 2) n'est jamais prise dans le jeu d'origine. */
             if (boat) { if (rr->aboard > 0) rr->aboard--; peep_eject(s, p, 3, p, 0x10); return; }
@@ -400,7 +411,9 @@ void peep_track(Sim *s, int p)
     for (int d = 0; d < 4; d++) {                      /* station voisine (hors arrière) : fin du tour */
         if (d == back) continue;
         int sid = station_at(s, x + DX[d], y + DY[d]);
-        if (!sid) continue;
+        /* 0x254D2 cherche l'objet lui-même (0x204B9(case, 4)) : une station de plusieurs cases ne compte que par la case où
+           est son objet, sinon le bateau débarquait dès le départ en longeant la station */
+        if (!sid || obj_tx(&W->o[sid]) != x + DX[d] || obj_ty(&W->o[sid]) != y + DY[d]) continue;
         Obj *st = &W->o[sid];
         if (R->ride[st->model].mode == (boat ? 4 : 28)) { track_unload(s, sid, p); return; }
     }
@@ -498,8 +511,9 @@ void ride_tick(Sim *s, int i)
         }
         int16_t keep = r->frame;                /* le numéro avance en R+0x89 ; les gradins (R+10) ne bougent pas */
         r->frame = r->show_frame;
-        int end = r->show_frame && anim_step(s, r, r->delay + 1);   /* 0x30803 : +0x14 rechargé à +0x13 (pas × 2), image quand il passe sous 1 */
+        int end = r->show_frame && ride_anim(s, r, r->delay + 1);   /* 0x30803 : +0x14 rechargé à +0x13 (pas × 2), image quand il passe sous 1 */
         r->show_frame = r->frame; r->frame = keep;
+        if (r->ftick == 0) ride_accident(s, i);  /* 0x30803 : 0x65F71 à chaque image du numéro */
         if (end || !r->show_frame) {
             int a = 0;
             while (++r->show_idx < 8 && (a = s->r->show[r->saved_anim][r->show_idx]) < 0) { }
@@ -517,7 +531,7 @@ void ride_tick(Sim *s, int i)
     }
     if (r->timer > 0) r->timer--;
     int every = r->delay * 2 + 1;              /* 0x2FB85 : +0x14 rechargé à 2 × délai, image quand l'ancienne valeur est < 1 : 2 × délai + 1 tops */
-    int end = anim_step(s, r, every);
+    int end = ride_anim(s, r, every);
     if (r->ftick == 0 && r->timer > 0) ride_accident(s, i);   /* 0x2FB85 : à chaque image tant que la durée court */
     if (end && (r->phase == 6 || r->phase == 7)) {   /* animation spéciale de l'accident (+0x5F), puis la marche / l'arrêt */
         obj_set_anim(s, r, r->saved_anim); r->phase = r->phase == 6 ? 2 : 3; r->loops++;
@@ -597,7 +611,7 @@ int shop_transaction(Sim *s, int p)
     Obj *o = &W->o[p], *b = &W->o[o->link];
     const ShopModel *m = &s->r->shop[b->model];
     int Pr = W->s_price[b->model], V = W->s_value[b->model] > 0 ? W->s_value[b->model] : 1;
-    o->last = W->clock;
+    /* 0x68616 ne touche pas +0x75 (dernier plaisir) : acheter ne désennuie pas ; le remake le remettait à l'heure */
     if (!(m->gives & 4) && !(m->gives & 8)) {
         if (!shop_decide(s, p, o->link, 0)) return 0;
         int ref = V;
@@ -607,7 +621,7 @@ int shop_transaction(Sim *s, int p)
             if (P->mode == 2) st->qty--;
             ref = st->cost > 0 ? st->cost : 1;
         } else if (m->lang == 275 && W->s_seas[b->model] > 3 && o->speed < 33) o->speed *= 2;   /* café fort */
-        int n = W->s_seas[b->model], r = rnd(s, 16), k = (2 - n) * 32 + 8 - r;
+        int n = W->s_seas[b->model], r = m->seas_type >= 0 && m->seas_type <= 4 ? rnd(s, 16) : 0, k = (2 - n) * 32 + 8 - r;   /* tiré seulement si l'article a un réglage */
         switch (m->seas_type) {
         case 0: o->happy += k; o->drink -= n / 2; break;
         case 1: o->happy -= k; o->drink += n / 2; break;
@@ -1117,23 +1131,15 @@ static void coaster_station(Sim *s, int i)
             o->next = r->next; r->next = (int16_t)p;
             o->ridden |= 1u << (s->r->ride[r->model].bit & 31);
             o->link = (int16_t)i; o->variant += 3; o->follower = 0;
-            r->carried++; r->depart = 64;
-            if (++r->aboard >= r->seats) {               /* 0x31ED3 */
-                r->nrides++;
-                r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;   /* tours lus en non signé (ushort / 6) */
-                if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
-                r->phase = 1;
-            }
+            r->carried++; r->depart = 8; r->drop = 64;    /* drop : attente de l'option « trains sans attendre » */
+            /* 0x31ED3, le même départ que les attractions classiques, 0x65F71 compris (un tirage dès que usure > 0x11) ;
+               le remake l'avait recopié sans ce tirage */
+            if (++r->aboard >= r->seats) { ride_depart(s, i); if (r->cls != CL_RIDE) return; }
         } else {
             if (r->owed && W->clock - r->built > 999) ride_pay_owed(s, r, 0);
             /* amélioration du remake (désactivée par défaut) : plus personne en tête de file pendant ~512 tops →
                le train part avec ceux qui sont montés ; l'original attend qu'il soit plein */
-            if (s->train_go && r->aboard > 0 && !p && !(W->ticks & 7) && --r->depart <= 0) {
-                r->nrides++;
-                r->wear += (7 - r->delay) + r->ride_time / 256 + (uint16_t)r->nrides / 6;
-                if (r->wear > 2 * W->r_rel[r->model]) { ride_destroy(s, i); return; }
-                r->phase = 1;
-            }
+            if (s->train_go && r->aboard > 0 && !p && !(W->ticks & 7) && --r->drop <= 0) { ride_depart(s, i); if (r->cls != CL_RIDE) return; }
         }
     }
     if (r->phase == 1) r->phase = 2;
@@ -1297,7 +1303,7 @@ void car_tick(Sim *s, int i)
             for (int k = c->follower; k; k = W->o[k].next) if (W->o[k].next == i) { W->o[k].next = c->next; break; }
         }
         c->next = 0; c->follower = 0;
-        c->speed = (int16_t)(c->speed + (W->clock & 3) + (rnd(s, 4)));
+        c->speed = (int16_t)(c->speed + (W->clock & 3) + (W->mouse_x & 3));   /* 0xBECAC : la position de la souris, pas un tirage */
         int bt = track_at(s, (c->x >> 8) + DX[(c->dir + 2) & 3], (c->y >> 8) + DY[(c->dir + 2) & 3]);
         c->fall = bt ? (int16_t)(W->o[bt].height * 0x18 + 0x11) : 0;
         c->timer = 0;
@@ -1307,7 +1313,7 @@ void car_tick(Sim *s, int i)
             int prev = 0;
             for (int k = rr->next; k; prev = k, k = W->o[k].next)
                 if (k == c->head) { if (prev) W->o[prev].next = p->next; else rr->next = p->next; break; }
-            p->next = 0; p->follower = 0; p->dir = c->dir;
+            p->next = 0; p->follower = 0;      /* 0x66189 ne touche pas à son sens (+0x12) : il part dans le sien, pas celui de la voiture */
             peep_eject(s, c->head, 2, i, c->speed);
             if (rr->aboard > 0) rr->aboard--;
             if (rr->seats > 0) rr->seats--;
@@ -1316,6 +1322,19 @@ void car_tick(Sim *s, int i)
         return;
     }
     Obj *pc = &W->o[t];
+    /* avant de bouger (0x42392) : il part de l'ancienne position de la voiture */
+    if (c->head && W->o[c->head].cls == CL_PEEP && W->o[c->head].link && pc->shape2 >= 1 && pc->shape2 <= 4
+        && st->wear > 17 && (rnd(s, 0x8000) & 63) == 63 && (h->speed > 0x23 || h->speed < -0x23)) {
+        /* 0x65D25 : virage pris trop vite sur une attraction usée → le passager est éjecté (0x66189 type 1) */
+        Obj *p = &W->o[c->head];
+        int prev = 0;
+        for (int k = st->next; k; prev = k, k = W->o[k].next)
+            if (k == c->head) { if (prev) W->o[prev].next = p->next; else st->next = p->next; break; }
+        p->next = 0; p->follower = 0;      /* 0x66189 ne touche pas à son sens (+0x12) : il part dans le sien, pas celui de la voiture */
+        peep_eject(s, c->head, 1, i, h->speed);
+        if (st->aboard > 0) st->aboard--;               /* 0x65D25 : seulement +0x30 (à bord), pas les places +0x26 */
+        c->head = 0;
+    }
     if (pc->state < 5) {                                 /* virages : on tourne à mi-case */
         int L = d * 4 + pc->state - 1;
         switch (L) {
@@ -1333,18 +1352,6 @@ void car_tick(Sim *s, int i)
     int old = c->tile;
     c->x = tx * 256 + xl; c->y = ty * 256 + yl;
     obj_place(s, i);
-    if (c->head && W->o[c->head].cls == CL_PEEP && W->o[c->head].link && pc->shape2 >= 1 && pc->shape2 <= 4
-        && st->wear > 17 && (rnd(s, 0x8000) & 63) == 63 && (h->speed > 0x23 || h->speed < -0x23)) {
-        /* 0x65D25 : virage pris trop vite sur une attraction usée → le passager est éjecté (0x66189 type 1) */
-        Obj *p = &W->o[c->head];
-        int prev = 0;
-        for (int k = st->next; k; prev = k, k = W->o[k].next)
-            if (k == c->head) { if (prev) W->o[prev].next = p->next; else st->next = p->next; break; }
-        p->next = 0; p->follower = 0; p->dir = c->dir;
-        peep_eject(s, c->head, 1, i, h->speed);
-        if (st->aboard > 0) st->aboard--;               /* 0x65D25 : seulement +0x30 (à bord), pas les places +0x26 */
-        c->head = 0;
-    }
     if (c->tile == old) return;
     if (pc->state > 0x12 && pc->lp_head) {               /* 0x42392 : entrée dans un looping -> état 12 */
         Obj *hp = &W->o[pc->lp_head];

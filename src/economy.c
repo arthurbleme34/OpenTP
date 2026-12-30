@@ -32,6 +32,17 @@ static const Country *country(Sim *s)
 }
 
 /* 0x67CD4 (et 0x6804A sans effet de bord) : passagers du prochain bus */
+/* 0x6804A : le portail compare l'accueil BRUT du prix d'entrée au dernier bus : ni population du pays, ni pénalité, ni
+   plafond, ni parc plein. Le remake réutilisait le calcul complet du bus (0x67CD4) : trop de visiteurs refoulés */
+int econ_gate_appeal(Sim *s)
+{
+    int V = P->excite_sum;
+    if (V < 4) return 0;
+    int K = P->bus_cap + P->rep, R = P->size_s * (P->games_sum / 2 + V) / 128;
+    if (R < 1) R = 1;
+    return K - (P->entry_price - R) * K / R;
+}
+
 int econ_bus_passengers(Sim *s, int side)
 {
     int V = P->excite_sum;

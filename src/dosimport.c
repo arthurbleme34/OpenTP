@@ -258,7 +258,7 @@ static void import_building(Sim *s, const DosSave *ds, int i, FILE *log)
         const ShopModel *m = &R->shop[o->model];
         o->ax = (int16_t)(o->x >> 8); o->ay = (int16_t)(o->y >> 8);
         o->served = u16(q, 0x14); o->owed = s16(q, 0x38); o->built = s32(q, 0x3E); o->cost = s32(q, 0x5B);
-        o->serv_frame = 0; o->prizes = u16(q, 0x94); o->state = 2; o->speed = 16; o->steps = 0;
+        o->serv_frame = (int16_t)u16(q, 0x5F); o->prizes = u16(q, 0x94); o->player = (int16_t)u16(q, 0x47); o->state = 2; o->speed = 16; o->steps = 0;
         o->anim = (int16_t)m->icon;
         for (int k = 0; k < m->ntiles; k++) { int x = o->ax + m->tdx[k], y = o->ay + m->tdy[k]; if (in_map(x, y)) W->map[y][x].bld = (int16_t)i; }
         W->s_count[o->model]++;
@@ -282,6 +282,7 @@ static void import_building(Sim *s, const DosSave *ds, int i, FILE *log)
         o->follower = (int16_t)u16(q, 0x45); o->next = (int16_t)u16(q, 0x61); o->head = (int16_t)u16(q, 0x47);
         o->lp_next = (int16_t)u16(q, 0x7A); o->lp_frame = (int16_t)s16(q, 0x7C); o->lp_head = (int16_t)u16(q, 0x7E);
         o->fall = (int16_t)s16(q, 0x98); o->kdir = (int16_t)u8(q, 0xC5); o->steps = 0;
+        o->timer = (int16_t)s16(q, 0x14);      /* +0x14 : compte du looping (0x42E06), arrêt en station */
         break;
     }
     case 24: {                                 /* toilettes, fontaine (0x40E92) : +0x16 n° de décor, +0x3C utilisations (0x26xxx :
@@ -294,6 +295,10 @@ static void import_building(Sim *s, const DosSave *ds, int i, FILE *log)
     case 20: {                                 /* objets 0x14 : portail (abords), barrière de réparation (état 2), panneau (8) */
         if (is_gate_frame(s, o->frame) && (o->y >> 8) >= 56) { o->cls = CL_GATE; o->ax = (int16_t)(o->x >> 8); o->ay = (int16_t)(o->y >> 8); }
         else if (o->state == 2) { o->cls = CL_BARRIER; }
+        else if (o->state == 8) {              /* panneau (0x22E22, fin) : +0x66..+0x68 sens, +0x69 / +0x6B / +0x6D attraction, boutique, sortie */
+            o->cls = CL_SIGN; o->ax = (int16_t)(o->x >> 8); o->ay = (int16_t)(o->y >> 8);
+            for (int k = 0; k < 3; k++) { o->sign_dir[k] = (int16_t)u8(q, 0x66 + k); o->sign_tgt[k] = (int16_t)u16(q, 0x69 + 2 * k); }
+        }
         else { o->cls = CL_FX; if (log) fprintf(log, "    objet %d : 0x14 état %d importé comme effet\n", i, o->state); }
         o->speed = 16; o->steps = 0;
         break;
@@ -327,9 +332,10 @@ static void import_staff(Sim *s, const DosSave *ds, int i, FILE *log)
     o->mow_x = (int16_t)u8(q, 0x64); o->mow_y = (int16_t)u8(q, 0x65); o->mow_d = (int16_t)u8(q, 0x61);
     int link = u16(q, 0x16);
     int cat = o->type < s->r->nstaff ? s->r->staff[o->type].cat : 0;
+    if (cat == SC_GUARD) o->timer = (int16_t)s32(q, 0x20);   /* période du garde (0x34149) */
     if (cat == SC_MECHANIC) {
         /* +0x16 = guichet visé, +0x20 = point du tour, +0x58 = état d'ouverture gardé, +5 & 2 = en route (staff.c) */
-        o->link = (int16_t)(link > 0 && link < DS_NOBJ && dobj(ds, link)[4] == 6 ? u16(dobj(ds, link), 0x16) : 0);
+        o->link = (int16_t)(link > 0 && link < DS_NOBJ && (dobj(ds, link)[4] == 6 || dobj(ds, link)[4] == 28) ? u16(dobj(ds, link), 0x16) : 0);
         o->rt_i = (int16_t)s32(q, 0x20); o->rt_j = (int16_t)u8(q, 0x58); o->rt_x = (q[5] & 2) != 0;
         o->since = 0;
     } else o->link = (int16_t)link;
@@ -349,6 +355,7 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->cls = CL_PEEP;
     o->link = (int16_t)u16(q, 0x16); o->ridden = (uint32_t)s32(q, 0x18); o->follower = (int16_t)u16(q, 0x1E);
     o->since = s32(q, 0x20); o->qslot = (int16_t)s16(q, 0x28);
+    if (o->state == P_RIDE) o->follower = (int16_t)u16(q, 0x45);   /* passager : +0x45 = sa voiture */
     o->next = (int16_t)u16(q, 0x47);           /* passagers (+0x47) ; dans le bus, chaîne refaite plus bas */
     o->qflag = (int16_t)u8(q, 0x4C);
     o->in_park = u8(q, 0x4F) != 0xFF;          /* +0x4F : n° du joueur une fois le portail passé, −1 avant et après (0x22E22, 0x28752) */
@@ -360,14 +367,14 @@ static void import_peep(Sim *s, const DosSave *ds, int i)
     o->type = (int16_t)u8(q, 0x59); o->variant = (int16_t)u8(q, 0x5A); o->born = s32(q, 0x5B);
     o->carry = (int16_t)u8(q, 0x63); o->money = u16(q, 0x6F); o->last = s32(q, 0x75);
     o->rides = (int16_t)u8(q, 0x81); o->stay = s16(q, 0x82); o->mood = (int16_t)u8(q, 0x84);
-    o->pause_cd = (int16_t)u8(q, 0x8B); o->timer = o->pause_cd; o->carry_anim = (int16_t)u16(q, 0x8C);
+    o->pause_cd = (int16_t)u8(q, 0x8B); o->timer = o->state == P_TOILET || o->state == P_STUCK ? o->steps : o->pause_cd; o->carry_anim = (int16_t)u16(q, 0x8C);
     o->decor_t = (int16_t)s16(q, 0x96); o->calls = (int16_t)u16(q, 0xB3);
     o->bubble = (int16_t)u16(q, 0xB7); o->bubble_timer = (int16_t)u8(q, 0xB9);   /* bulle (n° MSTA) et durée (0x22E22) */
     o->bubble_frame = (int16_t)(o->bubble > 0 ? anim_first(s->anim, o->bubble) : 0);
     o->resume = (int16_t)u8(q, 0xBC); o->kdir = (int16_t)u8(q, 0xC5); o->nausea = (int16_t)u8(q, 0xC6); o->drop = (int16_t)u8(q, 0xC7);
     o->cash = (q[5] & 1) != 0; o->nobub = (q[5] & 2) != 0; o->fount = (q[5] & 8) != 0;
     o->seen = (q[5] & 0x40) != 0; o->umbrella = (q[5] & 0x80) != 0;
-    o->last_bubble = 18;
+    o->last_bubble = (int16_t)(u8(q, 0xBA) > 18 ? 18 : u8(q, 0xBA));   /* dernière pensée montrée (0x2789A) */
     if (o->state == P_GATE || o->state == P_EXIT || o->resume == P_GATE || o->resume == P_EXIT) o->sub = (uint8_t)s32(q, 0x20);   /* aussi en pause (+0xBC = état repris) */
     if (o->state >= P_FLY && o->state <= P_FLY3) {   /* vol d'un éjecté (0x65A20) */
         o->fly_z = (int16_t)s16(q, 0x5F); o->fly_vz = (int16_t)s8(q, 0x65); o->fly_g = (int16_t)s16(q, 0x34);
@@ -416,6 +423,9 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
         else if (cls == 14 && i == u16(B, 0x2BE)) { if (stage >= 4) { import_bus(s, ds, i); n++; } }   /* n° du bus : B+0x2BE */
         else if (cls == 14) { import_building(s, ds, i, log); n++; }
         else if (cls == 2 && stage >= 4) { import_peep(s, ds, i); n++; }
+        else if (cls == 28 && u16(dobj(ds, u16(dobj(ds, i), 0x16)), 0x49) != i) {   /* dessin de station : garde sa place, pour que les nouveaux objets reçoivent les mêmes numéros que dans le jeu */
+            memset(&W->o[i], 0, sizeof W->o[i]); W->o[i].cls = CL_STDRAW; W->o[i].tile = -1;
+        }
         else if (cls == 28 && log && u16(dobj(ds, u16(dobj(ds, i), 0x16)), 0x49) != i) fprintf(log, "    objet %d : 0x1C (dessin de la station %d, sans équivalent dans le remake) ignoré\n", i, u16(dobj(ds, i), 0x16));
         else if (cls && cls != 2 && log) fprintf(log, "    objet %d : classe %d non importée\n", i, cls);
     }
@@ -434,7 +444,7 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
         if (W->o[i].cls == CL_DOOR && in_map(W->o[i].ax, W->o[i].ay)) W->map[W->o[i].ay][W->o[i].ax].bld = (int16_t)i;
     /* réservations des mécaniciens : +0x4D du guichet → R->flags */
     for (int i = 1; i < DS_NOBJ; i++)
-        if (dobj(ds, i)[4] == 6) { int r = u16(dobj(ds, i), 0x16), m = u16(dobj(ds, i), 0x4D); if (r > 0 && r < MAX_OBJ && W->o[r].cls == CL_RIDE) W->o[r].flags = (int16_t)m; }
+        if (dobj(ds, i)[4] == 6 || dobj(ds, i)[4] == 28) { int r = u16(dobj(ds, i), 0x16), m = u16(dobj(ds, i), 0x4D); if (r > 0 && r < MAX_OBJ && W->o[r].cls == CL_RIDE) W->o[r].flags = (int16_t)m; }
     if (W->bus) {                                  /* chaînes du bus : arrivants par +0x47, partants par +0x45 (0x283A6, 0x22BA6) */
         for (int k = u16(dobj(ds, W->bus), 0x47), g = 0; k > 0 && k < DS_NOBJ && g < DS_NOBJ; k = u16(dobj(ds, k), 0x47), g++) W->o[k].next = (int16_t)u16(dobj(ds, k), 0x47);
         for (int k = u16(dobj(ds, W->bus), 0x45), g = 0; k > 0 && k < DS_NOBJ && g < DS_NOBJ; k = u16(dobj(ds, k), 0x45), g++) W->o[k].next = (int16_t)u16(dobj(ds, k), 0x45);
@@ -442,8 +452,7 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
     if (!W->bus) {                                 /* pas de bus dans la sauvegarde : celui du remake, absent */
         W->bus = (int16_t)obj_new(s, CL_BUS); W->o[W->bus].state = BUS_ABSENT;
     }
-    /* listes d'objets par case : dans l'ordre d'origine (lien de la case puis +2, 0x185C1) ; obj_place ajoute en tête,
-       on les pose donc à rebours ;
+    /* listes d'objets par case : dans l'ordre d'origine (lien de la case puis +2, 0x185C1) ; on part de la fin et on pose en tête ;
        les passagers (attraction, bus) n'y sont pas dans le remake */
     for (int y = 0; y < MAP_H; y++)
         for (int x = 0; x < MAP_W; x++)
@@ -455,7 +464,7 @@ int dos_import(Sim *s, const DosSave *ds, int stage, FILE *log)
                 Obj *o = &W->o[k];
                 if (o->cls == CL_FREE || o->cls == CL_RIDE || o->cls == CL_SHOP || o->cls == CL_DOOR || o->cls == CL_TOILET) continue;
                 if (o->cls == CL_PEEP && o->state == P_BUS) continue;
-                if ((o->x >> 8) == x && (o->y >> 8) == y) obj_place(s, k);
+                if ((o->x >> 8) == x && (o->y >> 8) == y) { o->tnext = W->map[y][x].occ; W->map[y][x].occ = (int16_t)k; o->tile = (int16_t)(y * 64 + x); }   /* l'ordre sauvé, sans les règles d'obj_place */
             }
         }
     for (int k = 1; k < MAX_OBJ; k++) {            /* reste (objet hors des listes) */

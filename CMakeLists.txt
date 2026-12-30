@@ -28,6 +28,9 @@ target_link_libraries(otp_regress otp_core)
 # Comparaison DOS / remake : sauvegarde d'origine importée puis rejouée (src/doscmp.c)
 add_executable(otp_dos src/doscmp.c)
 target_link_libraries(otp_dos otp_core)
+# Comparaison tic par tic avec le vrai jeu joué dans un DOSBox télécommandé (src/doscmp_tic.c, tools/dos)
+add_executable(otp_tic src/doscmp_tic.c)
+target_link_libraries(otp_tic otp_core)
 
 # Le jeu
 find_package(SDL2 CONFIG)

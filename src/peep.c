@@ -89,7 +89,7 @@ int peep_create(Sim *s, int x, int y)
 
 int peeps_wants_leave(Sim *s, Obj *o, int limit)
 {
-    return o->stay >= P->nrides * 2000 || o->stay > limit || W->clock - o->last > 4000 || !P->open;
+    return o->stay >= P->nrides * 2000 || o->stay > limit || (uint32_t)(W->clock - o->last) > 4000u || !P->open;
 }
 
 /* Bilan de départ (0x28752) */
@@ -362,7 +362,7 @@ static int needs_ex(Sim *s, int i, int allow_pause, int forced)
     o->seen = 0;
     if (forced) {                        /* 0x2789A(visiteur, 1) : état 0x3C, sans changer d'image */
         if (o->state != P_FPAUSE && o->state != P_PAUSE) o->resume = o->state;
-        o->pause_cd = 32; o->state = P_FPAUSE;
+        o->pause_cd = 32; o->state = P_FPAUSE; o->bdir = o->dir;   /* +0x58 = sens d'avant : l'artiste tourne le visiteur vers lui */
         return 1;
     }
     int slot = -1;                       /* −1 : la pause a lieu avec l'animation courante (0x2789A) */
@@ -372,10 +372,10 @@ static int needs_ex(Sim *s, int i, int allow_pause, int forced)
     } else if (o->stay >= P->nrides * 2000 || o->stay > 12000) slot = SL_TIRED;
     else if (o->happy < P->happy_lo - 150) slot = SL_FURIOUS;
     else if (o->happy > P->happy_hi) slot = SL_HAPPY;
-    else if (W->clock - o->last < 3001) { if (o->happy < P->happy_lo) slot = SL_UNHAPPY; }
+    else if ((uint32_t)(W->clock - o->last) < 3001u) { if (o->happy < P->happy_lo) slot = SL_UNHAPPY; }
     else slot = SL_BORED;
     o->pause_cd = 32;
-    o->resume = o->state; o->state = P_PAUSE; o->timer = 32;
+    o->resume = o->state; o->state = P_PAUSE; o->timer = 32; o->bdir = o->dir;
     if (slot >= 0) set_slot(s, o, slot);
     return 1;
 }
@@ -398,7 +398,7 @@ static int try_queue(Sim *s, int i, int nx, int ny)
     int r = queue_ride_at(s, nx, ny);
     if (!r || W->o[r].open != 1) return 0;
     if (o->ridden & (1u << (s->r->ride[W->o[r].model].bit & 31))) return 0;
-    if (!(o->stay <= P->nrides * 2000 || o->stay > 12000 || W->clock - o->last > 4000)) return 0;
+    if (!(o->stay <= P->nrides * 2000 || o->stay > 12000 || (uint32_t)(W->clock - o->last) > 4000u)) return 0;
     o->state = P_QWALK; o->variant = (int16_t)(1 + rnd(s, 3)); o->link = (int16_t)r;
     return 1;
 }
@@ -442,9 +442,12 @@ static void admire(Sim *s, Obj *o, const DecorModel *d)
 
 static int pick_exit(Sim *s, Obj *o, int x, int y, int ex, int back);
 
+/* Horloge − dernier plaisir (+0x75) se compare en NON SIGNÉ (0x22E22…) : la pluie avance +0x75 (+= météo + 8) ; chez un
+   visiteur qui sortait d'un tour, il passe devant l'horloge, la différence devient énorme et il quitte le parc. C'est le
+   jeu d'origine : une averse fait fuir ceux qui viennent de s'amuser. Gardé. */
 static int leave_time(Sim *s, Obj *o, int lim)       /* séjour ≥ réglage·2000, séjour > lim, inactif > 4000, parc fermé */
 {
-    return o->stay >= P->nrides * 2000 || o->stay > lim || W->clock - o->last > 4000 || !P->open;
+    return o->stay >= P->nrides * 2000 || o->stay > lim || (uint32_t)(W->clock - o->last) > 4000u || !P->open;
 }
 
 /* État 8 (0x22E22) : au centre d'une case. Transcription dans l'ordre du jeu. */
@@ -460,8 +463,8 @@ static void walk_decide(Sim *s, int i)
             o->state = P_VOMIT; set_slot(s, o, SL_SICK); o->frame = (int16_t)anim_next(s->anim, o->frame);
             sfx_at(s, SFX_SICK, obj_tx(o), obj_ty(o));        /* 0x80C80(0, 0x0D) */
         }
-        o->carry = 0;
-        if (o->state == P_VOMIT) return;
+        o->carry = 0;      /* 0x22E22 continue : l'humeur est comptée en état 0x3E (−300, faim −8, soif −4, séjour +3000). Le remake
+                              s'arrêtait ici : vomir ne coûtait rien au visiteur */
     }
     if (needs(s, i, 1)) return;
     peep_mood(s, i);
@@ -523,7 +526,7 @@ static void walk_decide(Sim *s, int i)
             continue;
         }
         if (pr & TP_QEND) {                                /* bout de file (0x280E4) */
-            if ((o->stay <= P->nrides * 2000 || o->stay > 12000 || W->clock - o->last > 4000 || !P->open) && try_queue(s, i, nx, ny)) {
+            if ((o->stay <= P->nrides * 2000 || o->stay > 12000 || (uint32_t)(W->clock - o->last) > 4000u || !P->open) && try_queue(s, i, nx, ny)) {
                 o->nobub = 1; face(s, o, d);
                 o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
                 return;
@@ -609,11 +612,8 @@ static void become_head_or_follow(Sim *s, int i)
             if (sdir < 0 || sum < best) { sdir = q->dir; best = sum; }
             continue;
         }
-        {   /* jamais derrière quelqu'un qui me suit déjà (sinon la file boucle sur elle-même) */
-            int cyc = 0;
-            for (int f = o->follower, n = 0; f && n < 400; f = W->o[f].follower, n++) if (f == k) { cyc = 1; break; }
-            if (cyc) continue;
-        }
+        /* (le garde-fou « jamais derrière quelqu'un qui me suit déjà » a été retiré : le jeu ne l'a pas, et comme celui qui se
+           range perd son suiveur (+0x1E = 0), la file ne peut pas boucler) */
         q->follower = (int16_t)i;
         /* 0x243DD : il part de la place de celui qui attend, sens inverse, et recule de 0x60 en suivant
            la file (virages compris) ; puis il se retourne vers l'avant */
@@ -635,6 +635,7 @@ static void become_head_or_follow(Sim *s, int i)
         }
         obj_place(s, i);
         o->dir = (int16_t)((d + 2) & 3); o->since = W->clock; o->state = P_QWAIT; o->steps = 0;
+        o->follower = 0; o->qflag = 0;                     /* +0x1E = 0 : un suiveur périmé empêchait le suivant de se ranger derrière lui */
         o->link = q->link;                                 /* +0x16 = celui du visiteur qu'il suit */
         set_slot(s, o, SL_TIRED);
         if (W->o[o->link].cls == CL_RIDE) W->o[o->link].waiting++;
@@ -779,12 +780,13 @@ static void arrive(Sim *s, int i)
 static void gate(Sim *s, int i)
 {
     Obj *o = &W->o[i];
-    anim_step(s, o, 4);
+    o->frame = (int16_t)anim_next(s->anim, o->frame);    /* 0x223C1 : une image par top */
     if (o->sub != 1) obj_move(s, i);
     if (--o->steps > 0) return;
     if (o->sub == 0) {
-        int a = econ_bus_passengers(s, 0), c = P->last_bus;
-        if (a >= c || c == 0 || rnd(s, c) < a) { o->sub = 1; o->steps = 10; o->last = W->clock; return; }
+        int a = econ_gate_appeal(s), c = P->last_bus;
+        if (a >= c || c == 0) { o->sub = 1; o->steps = 10; return; }
+        if (rnd(s, c) < a) { o->sub = 1; o->steps = 10; o->last = W->clock; return; }
         o->happy = (int16_t)clamp16(o->happy - 250);           /* refoulé */
         o->state = P_LEAVE; o->gx = W->stop_x; o->gy = W->stop_y; o->detour = 0; o->steps = 0;
         return;
@@ -990,6 +992,7 @@ static void exit_state(Sim *s, int i)
 static void bus_queue(Sim *s, int i)
 {
     Obj *o = &W->o[i];
+    anim_step(s, o, 4);                                  /* 0x2698E */
     int x = obj_tx(o), y = obj_ty(o), nx = x + DX[o->dir], ny = y + DY[o->dir];
     if (o->qslot == BUSQ_STEP && in_map(nx, ny)) {
         if (W->map[ny][nx].type == T_BUSSTOP) {
@@ -1018,8 +1021,7 @@ static void after_ride(Sim *s, int i)
     int m = r->cls == CL_RIDE ? r->model : 0;
     peep_mood(s, i);
     o->last = W->clock; o->rides++;
-    int x = obj_tx(o), y = obj_ty(o), d = -1;
-    if (tile_is_path(s, x + DX[o->dir], y + DY[o->dir])) d = o->dir;
+    int x = obj_tx(o), y = obj_ty(o), d = -1;            /* 0x24F82 : la 1re allée voisine dans l'ordre 0..3, sans préférer le sens actuel */
     for (int k = 0; k < 4 && d < 0; k++) if (tile_is_path(s, x + DX[k], y + DY[k])) d = k;
     if (d < 0 && tile_is_path(s, x, y)) d = o->dir;
     if (d < 0) { face(s, o, (o->dir + 2) & 3); go_lost(s, i); return; }
@@ -1074,7 +1076,7 @@ static void shop_states(Sim *s, int i)
         int first = 0;
         for (int k = W->map[obj_ty(o)][obj_tx(o)].occ; k; k = W->o[k].tnext) {
             Obj *q = &W->o[k];
-            if (q->cls == CL_PEEP && (q->state == P_SHOPWAIT || q->state == P_SERVED || q->state == P_GAME)) { first = k; break; }
+            if (q->cls == CL_PEEP) { first = k; break; }      /* 0x25FE7 : le premier visiteur de la case, quel que soit son état */
         }
         if (first == i) {
             o->state = P_SERVED;
@@ -1098,15 +1100,18 @@ static void shop_states(Sim *s, int i)
            temps) → la vente se fait aussitôt. Le remake avançait l'image 0, qui ne revient jamais à la première : les
            clients servis ensemble à un comptoir restaient plantés (parc de démo, boutique 106) */
         if (!m->serv || !b->serv_frame) { shop_transaction(s, i); ride_pay_owed(s, b, 1); o->state = P_BACK; o->steps = 0; return; }
+        anim_step(s, o, 4);                       /* 0x260F4 : le client bouge pendant qu'on le sert */
         if (W->ticks % 3) return;
         b->serv_frame = (int16_t)anim_next(s->anim, b->serv_frame);
-        if (b->serv_frame == anim_first(s->anim, m->serv)) { b->serv_frame = 0; shop_transaction(s, i); o->state = P_BACK; o->steps = 0; }
+        if (b->serv_frame == anim_first(s->anim, m->serv)) { shop_transaction(s, i); o->state = P_BACK; o->steps = 0; }   /* +0x5F n'est PAS remis à 0 : un 2e client servi en même temps attend un tour de plus */
         return;
     }
     case P_GAME:
         if (!alive) { o->state = P_BACK; o->steps = 0; return; }
         if (W->ticks % 4) return;
-        if (frame_is_last(s, b->frame)) {
+        /* 0x2634B : fini quand l'image SUIVANTE est marquée (+5 & 1, la première) ; le remake testait l'image courante, qui est
+           justement la première au départ : l'animation des jeux (gagné / perdu) ne se jouait jamais */
+        if (frame_is_last(s, anim_next(s->anim, b->frame))) {
             b->player = 0; obj_set_anim(s, b, s->r->shop[b->model].icon);
             o->state = P_BACK; o->steps = 0;
         }
@@ -1145,12 +1150,15 @@ static void toilet_states(Sim *s, int i)
     Obj *o = &W->o[i];
     if (o->state == P_TOILGO) {
         if (!walk(s, i)) return;
-        Obj *T = &W->o[o->link];
-        if (T->cls != CL_TOILET) { o->state = P_BACK; o->steps = 0; return; }
-        o->timer = (int16_t)(s->r->decor[T->model].dur + (o->food + o->drink) * 4);
-        if (o->timer < 1) o->timer = 1;
-        T->served++; P->toilet_use++;
-        o->state = P_TOILET;
+        /* 0x275F3 : état 0x4E, au centre de la case ; la toilette est celle de la case où il arrive */
+        o->state = P_TOILET; o->timer = o->steps;
+        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
+        Tile *t = tile_at(s, obj_tx(o), obj_ty(o));
+        Obj *T = t && t->bld ? &W->o[t->bld] : NULL;
+        if (T && T->cls == CL_TOILET && T->state == 2) {
+            o->timer = (int16_t)(s->r->decor[T->model].dur + (o->food + o->drink) * 4);
+            T->served++; P->toilet_use++;
+        }
         return;
     }
     if (--o->timer > 0) return;
@@ -1194,12 +1202,15 @@ void peep_tick(Sim *s, int i)
     case P_TOILGO: case P_TOILET: toilet_states(s, i); break;
     case P_PAUSE:
         anim_step(s, o, 4);
-        if (--o->timer <= 0) { o->state = (uint8_t)o->resume; o->pause_cd = 48; if (o->state == P_QWAIT) set_slot(s, o, SL_TIRED); else peep_set_walk_anim(s, o); }
+        /* 0x273C8 : état repris +0xBC (0 → égaré), sens d'avant la pause (+0x58) */
+        if (--o->timer <= 0) { o->state = (uint8_t)(o->resume ? o->resume : P_LOST); o->resume = 0; o->pause_cd = 48;
+            peep_set_walk_anim(s, o); o->dir = o->bdir; }   /* image du sens de la pause, puis sens d'avant ; même en file */
         break;
     case P_FPAUSE:
         anim_step(s, o, 4);
-        if (--o->pause_cd <= 0) {
-            set_slot(s, o, o->happy < P->happy_lo ? SL_BORED : o->happy < P->happy_hi ? SL_UNHAPPY : SL_HAPPY);
+        if (--o->pause_cd <= 0) {                        /* 0x27494 */
+            if (o->variant) { if (o->variant > 3) o->variant = 0; set_slot(s, o, s->r->pause_var[o->variant]); }
+            else set_slot(s, o, o->happy < P->happy_lo ? SL_BORED : o->happy < P->happy_hi ? SL_UNHAPPY : SL_HAPPY);
             o->state = P_PAUSE; o->timer = 32; o->pause_cd = 32;
         }
         break;

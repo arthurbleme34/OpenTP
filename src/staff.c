@@ -24,7 +24,6 @@ static int staff_walk(Sim *s, int i, int limit, int mask)
     if (o->steps > 0) {
         obj_move(s, i); anim_step(s, o, 4);
         if (--o->steps > 0) return 0;
-        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
     }
     int d = pathfind(s, i, limit, mask);
     if (d == 4) return 1;
@@ -163,6 +162,7 @@ static void artist(Sim *s, int i)
 static int mec_anim4(Sim *s, Obj *o)               /* image suivante une fois sur 4 ; fin = image marquée +5 & 1 */
 {
     if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame);
+    if (o->state == S_MEC_GO && (W->ticks & 3)) return 0;   /* 0x333CB : fin vue seulement au tic où l'image change */
     return frame_is_last(s, o->frame);
 }
 static int mec_steps(Obj *o) { return o->speed ? 256 / o->speed : 16; }
@@ -206,7 +206,8 @@ static void mechanic(Sim *s, int i)
     switch (o->state) {
     case S_MEC_IDLE:                                   /* 0x33133 */
         o->count_a++;
-        if (anim_step(s, o, 4))                        /* 0x33133 : en fin d'animation, la suivante de 0xB8CA0 (la dernière boucle) */
+        anim_step(s, o, 4);
+        if (frame_is_last(s, o->frame))                /* à chaque tic, pas seulement quand l'image change ; 0x33133 : en fin d'animation, la suivante de 0xB8CA0 (la dernière boucle) */
             for (int k = 0; k < 15 && s->r->mec_idle[k]; k++)
                 if (o->frame == anim_first(s->anim, s->r->mec_idle[k])) {
                     if (s->r->mec_idle[k + 1]) obj_set_anim(s, o, s->r->mec_idle[k + 1]);
@@ -238,7 +239,6 @@ static void mechanic(Sim *s, int i)
         if (o->steps > 0) { if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame); obj_move(s, i); }
         if (--o->steps >= 1) return;
         o->steps = (int16_t)mec_steps(o);
-        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
         int d = pathfind(s, i, 0x96, MASK_MECH);
         if (d < 0) {
             if (o->saved == S_MEC_ARRIVE && r && r->flags == i) r->flags = 0;
@@ -316,13 +316,14 @@ static void mechanic(Sim *s, int i)
     case S_MEC_HOME: {                                 /* 0x33F14 : flâne jusqu'à une case d'herbe sans autre employé */
         o->count_a++;
         if (!(W->ticks & 3)) o->frame = (int16_t)anim_next(s->anim, o->frame);
-        if (o->steps > 0) { obj_move(s, i); if (--o->steps > 0) return; }
+        int t0 = o->tile;
+        obj_move(s, i);
+        if (o->tile == t0) return;                     /* 0x33F14 : il décide en changeant de case, sans se recentrer */
         int x = obj_tx(o), y = obj_ty(o);
-        o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
         if (props_at(s, x, y) == 0) {
             int other = 0;
             for (int q = W->map[y][x].occ; q && !other; q = W->o[q].tnext) other = q != i && W->o[q].cls == CL_STAFF;
-            if (!other) { obj_set_anim(s, o, 0x18E / 2); o->state = S_MEC_IDLE; o->timer = 200; return; }
+            if (!other) { obj_set_anim(s, o, 0x18E / 2); o->state = S_MEC_IDLE; o->timer = 200; o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; return; }
         }
         int d = -1;
         for (int n = 0; n < 64; n++) {                 /* l'original boucle sans limite (bug corrigé : 64 essais) */
@@ -542,8 +543,8 @@ static void cleaner(Sim *s, int i)
         o->count_a++;
         if (o->steps > 0) {
             obj_move(s, i); anim_step(s, o, 4);
-            if (--o->steps > 0) return;
-            o->x = (o->x & ~255) | 128; o->y = (o->y & ~255) | 128; obj_place(s, i);
+            if (--o->steps > 0) return;              /* 0x62FEA : PAS de recentrage sur la case (la dérive d'une vitesse qui ne
+                                                         divise pas 256 reste) */
         }
         int x = obj_tx(o), y = obj_ty(o);
         o->steps = (int16_t)(256 / o->speed);                /* 0x62FEA : posé avant le choix */

@@ -96,10 +96,29 @@ void obj_place(Sim *s, int i)
     int tx = obj_tx(o), ty = obj_ty(o);
     if (!in_map(tx, ty)) { obj_unplace(s, i); return; }
     int t = ty * 64 + tx;
-    if (o->tile == t) return;
+    int sorted = o->cls == CL_BARRIER || (o->cls == CL_STAFF && o->type >= 0 && o->type < s->r->nstaff && s->r->staff[o->type].cat == SC_MECHANIC);
+    if (o->tile == t && !sorted) return;
+    if (o->tile != t) {
     obj_unplace(s, i);
     int16_t *p = &s->w->map[ty][tx].occ;
+    /* trois façons de se ranger, relevées sur le vrai jeu : en tête (0x18A44, presque tous) ; en queue (0x18ADF → 0x1883E) :
+       les voitures et les visiteurs qui entrent dans une boutique (0x25E1B), servis donc dans l'ordre d'arrivée */
+    if (o->cls == CL_CAR || (o->cls == CL_PEEP && o->state == P_SHOPGO)) while (*p) p = &s->w->o[*p].tnext;
     o->tnext = *p; *p = (int16_t)i; o->tile = (int16_t)t;
+    }
+    /* 0x1864A (mécaniciens, barrières) : à chaque pas, la case est triée par sous-position y croissante (ordre de dessin) */
+    if (sorted) {
+        for (int again = 1; again; ) {
+            again = 0;
+            for (int16_t *q = &s->w->map[ty][tx].occ; *q && s->w->o[*q].tnext; q = &s->w->o[*q].tnext) {
+                Obj *a = &s->w->o[*q], *b = &s->w->o[a->tnext];
+                if ((b->y & 255) < (a->y & 255)) {
+                    int16_t ia = *q, ib = a->tnext;
+                    a->tnext = b->tnext; b->tnext = ia; *q = ib; again = 1;
+                }
+            }
+        }
+    }
 }
 
 void obj_free(Sim *s, int i)
@@ -136,8 +155,9 @@ int frame_is_last(Sim *s, int f)
 
 int anim_step(Sim *s, Obj *o, int every)
 {
-    if (every > 1 && ++o->ftick < every) return 0;
-    o->ftick = 0;
+    /* cadence : le compteur de tics commun (0xD3AF8 & 3, % 3…), comme partout dans 0x21681 ; le remake tenait un compte
+       par objet : les images changeaient au bon rythme mais pas au même tic que le jeu (comparaison tic par tic) */
+    if (every > 1 && s->w->ticks % every) return 0;
     /* comme le jeu (0x638EF, 0x25339…) : on avance d'une image, l'animation est finie quand on retombe sur
        l'image marquée +5 & 1 (la première du cycle). Avant, on testait l'image quittée : une animation qu'on
        venait de poser (donc sur sa 1re image) se terminait dès le premier pas, sans se jouer. */
@@ -439,9 +459,6 @@ static void bus_tick(Sim *s)
     int i = w->bus;
     Obj *b = &w->o[i];
     switch (b->state) {
-    case BUS_ABSENT:                                         /* nouvelle partie : le premier bus */
-        bus_spawn(s);
-        break;
     case BUS_DRIVE:
         obj_move(s, i);
         if (--b->steps > 0) break;
@@ -454,10 +471,7 @@ static void bus_tick(Sim *s)
                 b->follower = b->next = 0;
                 obj_unplace(s, i);
                 b->state = BUS_ABSENT;
-                /* 0x283A6 suit le passage des objets dans la même image (0x11E93) : le bus repart du bord est au même
-                   top, pas au suivant (relevé G0 → G1 de la comparaison DOS : 1 top de retard par tour) */
-                bus_spawn(s);
-                break;
+                break;                                     /* bus_spawn après le passage des objets (world_tick) */
             }
             /* 0x613CA : arrêt 0x88 sur l'une des 4 voisines (l'arrêt est en rangée 60, le bus roule en rangée 61) */
             for (int k = 1; k <= 1; k++) for (int d = 0; d < 4; d++)
@@ -475,13 +489,14 @@ static void bus_tick(Sim *s)
             int p = b->next; Obj *o = &w->o[p];
             b->next = o->next; o->next = 0;
             obj_center(s, p, b->gx, b->gy);
-            o->dir = rnd(s, 2) ? 1 : 3;
+            o->dir = b->bdir + rnd(s, 2) == 0 ? 1 : 3;      /* 0x6160D : +0x58 (côté de l'arrêt) + bit du tirage nul → est ; le remake
+                                                              avait les deux sens inversés */
             o->state = P_ARRIVE; o->steps = (int16_t)(256 / o->speed);
             peep_set_walk_anim(s, o);
         } else { b->state = BUS_WAIT; b->timer = 100; }
         break;
     case BUS_WAIT:
-        if (--b->timer <= 0) { b->state = b->saved; b->steps = 1; b->flags |= 1; }   /* arrêt servi : il repart */
+        if (b->timer-- < 1) { b->state = b->saved; b->steps = 256 / b->speed; b->flags |= 1; }   /* 0x61772 */   /* arrêt servi : il repart */
         break;
     }
 }
@@ -525,6 +540,7 @@ void world_tick(Sim *s)
     grow_grass(s);
     peep_epilogue_reset(s);
     for (int i = 1; i < MAX_OBJ; i++) {
+        if (s->trace) s->trace(s, i);
         switch (w->o[i].cls) {
         case CL_PEEP: peep_tick(s, i); break;
         case CL_RIDE: ride_tick(s, i); break;
@@ -532,6 +548,7 @@ void world_tick(Sim *s)
         case CL_TOILET:                                  /* 0x1C22A : objets 0x18 animés toutes les 16 ticks (fontaine) */
             if (w->o[i].state == 4 && (w->clock & 15) == 0) w->o[i].frame = (int16_t)anim_next(s->anim, w->o[i].frame);
             break;
+        case CL_BUS: if (i == w->bus) bus_tick(s); break;   /* à son rang dans la table, comme 0x21681 (le remake le passait en dernier) */
         case CL_SHOP: shop_tick(s, i); break;
         case CL_STAFF: staff_tick(s, i); break;
         case CL_INTRUDER: intruder_tick(s, i); break;
@@ -540,7 +557,8 @@ void world_tick(Sim *s)
         default: break;
         }
     }
-    bus_tick(s);
+    if (s->trace) s->trace(s, MAX_OBJ);
+    if (w->o[w->bus].state == BUS_ABSENT) bus_spawn(s);   /* 0x283A6, après les objets dans la même image (0x11D3E) */
 }
 
 void world_setup(Sim *s, int visitors, int country)
